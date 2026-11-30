@@ -46,7 +46,27 @@ public final class WorkflowUtils {
         throw new IllegalAccessError("Utility class");
     }
 
+    /** Profils tels que la session serveur les porte (l'API userinfo, elle, les traduit : ELEVE, PERSRELELEVE…). */
+    public static final String PROFILE_STUDENT = "Student";
+    public static final String PROFILE_RELATIVE = "Relative";
+    public static final String PROFILE_PERSONNEL = "Personnel";
+
+    /** Droits d'écriture refusés aux élèves et aux parents. La case « fait » (homework.set.progress) n'en est pas. */
+    private static final java.util.Set<String> WRITE_RIGHTS = new java.util.HashSet<>(java.util.Arrays.asList(
+            SESSION_MANAGE, SESSION_PUBLISH, HOMEWORK_MANAGE, HOMEWORK_PUBLISH,
+            VIESCO_SETTING_HOMEWORK_AND_SESSION_TYPE_MANAGE, VIESCO_SETTING_INIT_DATA,
+            ADMIN_VISA_MANAGE, ADMIN_VISA_MASS_MANAGE));
+
+    public static boolean isStudentOrRelative(UserInfos user) {
+        return PROFILE_STUDENT.equals(user.getType()) || PROFILE_RELATIVE.equals(user.getType());
+    }
+
+    /**
+     * Ex. : un élève dont la session porte « session.manage » (accès initialisés trop largement) → false ; le même
+     * droit chez un enseignant → true.
+     */
     public static boolean hasRight (UserInfos user, String action) {
+        if (WRITE_RIGHTS.contains(action) && isStudentOrRelative(user)) return false;
         List<UserInfos.Action> actions = user.getAuthorizedActions();
         for (UserInfos.Action userAction : actions) {
             if (action.equals(userAction.getDisplayName())) {

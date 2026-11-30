@@ -41,7 +41,7 @@ public final class NotebookAccess {
     public static Set<String> allowedTeachers(UserInfos user, String structureId, Set<String> habilitated) {
         if (user == null) return Collections.emptySet();
         boolean habilitatedHere = habilitated != null && !habilitated.isEmpty();
-        boolean inspector = "PERSONNEL".equals(user.getType()) && habilitatedHere;
+        boolean inspector = WorkflowUtils.PROFILE_PERSONNEL.equals(user.getType()) && habilitatedHere;
         if (!inspector && belongsTo(user, structureId)) return null;
         Set<String> allowed = new HashSet<>();
         if (habilitatedHere) allowed.addAll(habilitated);

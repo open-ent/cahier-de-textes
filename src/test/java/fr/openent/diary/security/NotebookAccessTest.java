@@ -40,30 +40,30 @@ public class NotebookAccessTest {
 
     @Test
     public void personnelRattacheVoitTout() {
-        Assert.assertNull(NotebookAccess.allowedTeachers(user("PERSONNEL", "S"), "S", null));
+        Assert.assertNull(NotebookAccess.allowedTeachers(user("Personnel", "S"), "S", null));
     }
 
     @Test
     public void chefDePlusieursEtablissementsGardeChacun() {
-        Assert.assertNull(NotebookAccess.allowedTeachers(user("PERSONNEL", "S", "L"), "L", null));
+        Assert.assertNull(NotebookAccess.allowedTeachers(user("Personnel", "S", "L"), "L", null));
     }
 
     @Test
     public void admlNonRattacheVoitSonPerimetreSeulement() {
-        UserInfos adml = withFunction(user("PERSONNEL", "R"), DefaultFunctions.ADMIN_LOCAL, "S");
+        UserInfos adml = withFunction(user("Personnel", "R"), DefaultFunctions.ADMIN_LOCAL, "S");
         Assert.assertNull(NotebookAccess.allowedTeachers(adml, "S", null));
         Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(adml, "L", null));
     }
 
     @Test
     public void superAdministrateurVoitTout() {
-        UserInfos admc = withFunction(user("PERSONNEL"), DefaultFunctions.SUPER_ADMIN);
+        UserInfos admc = withFunction(user("Personnel"), DefaultFunctions.SUPER_ADMIN);
         Assert.assertNull(NotebookAccess.allowedTeachers(admc, "S", null));
     }
 
     @Test
     public void inspecteurDuRectoratLimiteASesHabilitations() {
-        UserInfos inspector = user("PERSONNEL", "R");
+        UserInfos inspector = user("Personnel", "R");
         Assert.assertEquals(set("T1", "U"), NotebookAccess.allowedTeachers(inspector, "S", set("T1")));
         Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(inspector, "L", null));
         Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(inspector, "L", Collections.emptySet()));
@@ -72,12 +72,12 @@ public class NotebookAccessTest {
 
     @Test
     public void inspecteurRattacheResteLimiteASesHabilitations() {
-        Assert.assertEquals(set("T1", "U"), NotebookAccess.allowedTeachers(user("PERSONNEL", "S"), "S", set("T1")));
+        Assert.assertEquals(set("T1", "U"), NotebookAccess.allowedTeachers(user("Personnel", "S"), "S", set("T1")));
     }
 
     @Test
     public void enseignantNonRattacheNeVoitQueSesCahiers() {
-        Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(user("ENSEIGNANT", "S"), "L", null));
+        Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(user("Teacher", "S"), "L", null));
     }
 
     @Test

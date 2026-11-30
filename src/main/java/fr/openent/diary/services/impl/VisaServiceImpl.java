@@ -2,6 +2,7 @@ package fr.openent.diary.services.impl;
 
 import fr.openent.diary.Diary;
 import fr.openent.diary.security.NotebookAccess;
+import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.services.ExportPDFService;
 import fr.openent.diary.services.InspectorService;
 import fr.openent.diary.services.VisaService;
@@ -185,7 +186,7 @@ public class VisaServiceImpl implements VisaService {
 
             // Visa d'inspecteur si un personnel agit au titre de ses habilitations (accès restreint, déjà vérifié par
             // createVisas), sinon visa de chef d'établissement.
-            proceedWithOwnerType.accept("PERSONNEL".equals(user.getType())
+            proceedWithOwnerType.accept(WorkflowUtils.PROFILE_PERSONNEL.equals(user.getType())
                     && allowed.get(visa.getString("structure_id")) != null
                     && !user.getUserId().equals(visa.getString("teacher_id")));
         }

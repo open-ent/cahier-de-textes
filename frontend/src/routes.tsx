@@ -1,5 +1,7 @@
 import { Navigate, RouteObject, createHashRouter, useLocation, useParams } from 'react-router-dom';
 
+import { isStudentOrRelative } from './context';
+import { useDiaryContext } from './hooks/useDiaryContext';
 import { Home } from './screens/Home';
 import { List } from './screens/List';
 import { Notebooks } from './screens/Notebooks';
@@ -30,6 +32,12 @@ function ToId({ base }: { base: string }) {
   return <Navigate to={`${base}/${id}`} replace />;
 }
 
+/** Écrans réservés aux enseignants et personnels : un élève ou un parent qui en tape l'adresse revient à l'accueil. */
+function Staff({ children }: { children: JSX.Element }) {
+  const { profile } = useDiaryContext();
+  return isStudentOrRelative(profile) ? <Navigate to="/" replace /> : children;
+}
+
 export const routes: RouteObject[] = [
   {
     path: '/',
@@ -41,10 +49,10 @@ export const routes: RouteObject[] = [
       { path: 'devoir/:id', element: <Keyed>{(k) => <HomeworkForm key={k} />}</Keyed> },
       { path: 'seances', element: <Sessions /> },
       { path: 'seance/:id', element: <Keyed>{(k) => <SessionForm key={k} />}</Keyed> },
-      { path: 'cahiers', element: <Notebooks /> },
-      { path: 'archives', element: <Archives /> },
-      { path: 'progressions', element: <Progressions /> },
-      { path: 'progressions/consultation', element: <ProgressionsConsult /> },
+      { path: 'cahiers', element: <Staff><Notebooks /></Staff> },
+      { path: 'archives', element: <Staff><Archives /></Staff> },
+      { path: 'progressions', element: <Staff><Progressions /></Staff> },
+      { path: 'progressions/consultation', element: <Staff><ProgressionsConsult /></Staff> },
       // Adresses de l'interface AngularJS, encore présentes dans des favoris et des liens.
       { path: 'administrator/global', element: <Navigate to="/cahiers" replace /> },
       { path: 'list', element: <Navigate to="/liste" replace /> },
@@ -56,7 +64,7 @@ export const routes: RouteObject[] = [
       ...['view', 'update'].map((verb) => ({ path: `homework/${verb}/:id`, element: <ToId base="/devoir" /> })),
       { path: 'session/create', element: <Navigate to="/seance/nouvelle" replace /> },
       { path: 'homework/create', element: <Navigate to="/devoir/nouveau" replace /> },
-      { path: 'progression/:id', element: <Keyed>{(k) => <ProgressionForm key={k} />}</Keyed> },
+      { path: 'progression/:id', element: <Staff><Keyed>{(k) => <ProgressionForm key={k} />}</Keyed></Staff> },
     ],
   },
 ];
