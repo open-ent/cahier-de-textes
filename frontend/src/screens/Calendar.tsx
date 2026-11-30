@@ -161,7 +161,8 @@ export function Calendar() {
   };
 
   const itemBox = (it: CalendarItem, compact: boolean) => (
-    <Tooltip key={it.key} message={tipOf(it)} placement="bottom">
+    // L'info-bulle du socle enveloppe son contenu d'un bloc réduit au texte : il doit remplir la case du calendrier.
+    <Tooltip key={it.key} message={tipOf(it)} placement="bottom" className={`d-block position-relative w-100 ${compact ? '' : 'h-100'}`}>
       <button
         type="button"
         data-item={it.key}
