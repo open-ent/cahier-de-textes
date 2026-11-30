@@ -568,22 +568,5 @@
   "diary.start": "Début",
   "diary.end": "Fin",
   "diary.session.add": "Créer",
-  "diary.switch.invitation.title": "Une nouvelle version du Cahier de textes est disponible.",
-  "diary.switch.invitation.body": "Mêmes séances, mêmes devoirs : seule la présentation change.",
-  "diary.switch.invitation.try": "L'essayer",
-  "diary.switch.invitation.later": "Plus tard",
-  "diary.switch.return.title": "Vous utilisez la nouvelle version du Cahier de textes.",
-  "diary.switch.return.back": "Revenir à l'ancienne version",
-  "diary.switch.return.dismiss": "Ne plus afficher",
-  "diary.switch.return.where": "Ce choix reste modifiable à tout moment depuis les",
-  "diary.switch.return.settings": "paramètres de votre compte",
-  "diary.switch.feedback.question": "Qu'est-ce qui vous manque ?",
-  "diary.switch.feedback.placeholder": "En une phrase (facultatif)",
-  "diary.switch.feedback.send": "Envoyer et revenir",
-  "diary.switch.feedback.skip": "Revenir sans répondre",
-  "diary.tooltip.room": "Salle",
-  "diary.switch.fab.label": "Version de l'interface",
-  "diary.switch.fab.new": "Nouvelle version",
-  "diary.switch.fab.old": "Ancienne version",
-  "diary.switch.fab.current": "actuelle"
+  "diary.tooltip.room": "Salle"
 }

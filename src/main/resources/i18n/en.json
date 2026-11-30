@@ -553,22 +553,5 @@
   "diary.end": "End",
   "diary.session.modification.propose.submit": "Send the proposal",
   "diary.session.add": "Create",
-  "diary.switch.invitation.title": "A new version of the Class diary is available.",
-  "diary.switch.invitation.body": "Same sessions, same homework: only the look changes.",
-  "diary.switch.invitation.try": "Try it",
-  "diary.switch.invitation.later": "Later",
-  "diary.switch.return.title": "You are using the new version of the Class diary.",
-  "diary.switch.return.back": "Go back to the previous version",
-  "diary.switch.return.dismiss": "Don't show again",
-  "diary.switch.return.where": "You can change this at any time from your",
-  "diary.switch.return.settings": "account settings",
-  "diary.switch.feedback.question": "What is missing for you?",
-  "diary.switch.feedback.placeholder": "In one sentence (optional)",
-  "diary.switch.feedback.send": "Send and go back",
-  "diary.switch.feedback.skip": "Go back without answering",
-  "diary.tooltip.room": "Room",
-  "diary.switch.fab.label": "Interface version",
-  "diary.switch.fab.new": "New version",
-  "diary.switch.fab.old": "Previous version",
-  "diary.switch.fab.current": "current"
+  "diary.tooltip.room": "Room"
 }

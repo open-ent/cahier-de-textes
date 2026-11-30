@@ -7,7 +7,6 @@ import { RouteTabs } from '../components/NavTabs';
 import type { SetScreenTitle } from '../components/ScreenTitle';
 import { navTabs } from '../context';
 import { screenTitleKey, TitleKey } from '../screenTitle';
-import { UiSwitchBanner } from '../features/UiSwitchBanner';
 import { setLanguage } from '../locale';
 import { useDiaryContext } from '../hooks/useDiaryContext';
 
@@ -108,7 +107,6 @@ export function Root() {
           </div>
         </div>
       </Layout>
-      <UiSwitchBanner />
     </div>
   );
 }

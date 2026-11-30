@@ -147,15 +147,3 @@
 .diary-first-letter::first-letter {
   text-transform: uppercase;
 }
-
-/* Bandeau de retour vers l'IHM AngularJS, pendant la cohabitation des deux interfaces.
-   Posé en bas de l'écran, hors du flux : il ne doit décaler aucune grille. */
-.diary-ui-switch {
-  position: fixed;
-  left: 50%;
-  bottom: 1.6rem;
-  transform: translateX(-50%);
-  z-index: 1030;
-  width: min(64rem, calc(100vw - 3.2rem));
-  background: var(--openent-white);
-}

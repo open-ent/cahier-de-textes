@@ -4,7 +4,6 @@ var path = require('path');
 module.exports = {
     context: path.resolve(__dirname, './src/main/resources/public/'),
     entry: {
-        application: './ts/app.ts',
         behaviours: './ts/behaviours.ts'
     },
     output: {

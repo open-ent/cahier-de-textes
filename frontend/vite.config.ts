@@ -1,9 +1,26 @@
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // Proxy de dev vers l'ENT local (traefik :8090)
 const proxyTarget = { target: 'http://localhost:8090', changeOrigin: false };
+
+/**
+ * Le socle pose un bouton « Version de l'interface » sur les modules de sa liste DUAL_APPS. Le cahier de textes
+ * n'a plus qu'une interface : il en est retiré à la construction, le bouton n'est alors pas rendu. Sans effet
+ * le jour où le socle l'aura retiré lui-même ; une reconstruction qui le laisserait passer échoue.
+ */
+const sansBascule = (): Plugin => ({
+  name: 'diary-sans-bascule',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/UiSwitchFab\.js/.test(id)) return null;
+    const out = code.replace(/(DUAL_APPS\s*=\s*\[)([^\]]*)\]/, (_m, head: string, list: string) =>
+      `${head}${list.replace(/\s*["']diary["'],?/, '')}]`);
+    if (/["']diary["']/.test(out)) this.error("UiSwitchFab : « diary » n'a pas pu être retiré de DUAL_APPS");
+    return { code: out, map: null };
+  },
+});
 
 export default defineConfig(({ mode }) => ({
   // Servi sous /diary par entcore (cf. view/diary-react.html -> /diary/public/index.js)
@@ -51,5 +68,5 @@ export default defineConfig(({ mode }) => ({
         proxyTarget,
     },
   },
-  plugins: [react()],
+  plugins: [sansBascule(), react()],
 }));
