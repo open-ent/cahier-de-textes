@@ -1,8 +1,10 @@
 import { Alert, AppHeader, Breadcrumb, Layout, LoadingScreen, useEdificeClient } from '@open-ent/react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { RouteTabs } from '../components/NavTabs';
+import type { SetScreenTitle } from '../components/ScreenTitle';
 import { navTabs } from '../context';
 import { screenTitleKey, TitleKey } from '../screenTitle';
 import { UiSwitchBanner } from '../features/UiSwitchBanner';
@@ -27,6 +29,7 @@ export function Root() {
 
   const ctx = useDiaryContext();
   const { pathname } = useLocation();
+  const [formTitle, setFormTitle] = useState<string | null>(null);
   if (!init || !ctx.ready) return <LoadingScreen />;
 
   const tabs = navTabs(ctx.has, ctx.profile);
@@ -65,7 +68,7 @@ export function Root() {
       <Layout>
         <div className="d-print-none">
           <AppHeader>
-            {currentApp && <Breadcrumb app={currentApp} name={screenName[screenTitleKey(pathname, home)]} />}
+            {currentApp && <Breadcrumb app={currentApp} name={formTitle ?? screenName[screenTitleKey(pathname, home)]} />}
           </AppHeader>
         </div>
         <div className="flex-grow-1 overflow-auto">
@@ -100,7 +103,7 @@ export function Root() {
                 {t('diary.no.rights', { defaultValue: "Vous n'avez pas accès aux devoirs ni aux séances du cahier de textes." })}
               </Alert>
             ) : (
-              <Outlet />
+              <Outlet context={setFormTitle satisfies SetScreenTitle} />
             )}
           </div>
         </div>

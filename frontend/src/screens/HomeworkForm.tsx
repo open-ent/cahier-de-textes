@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { IconRafterLeft } from '@open-ent/react/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import { ScreenTitle } from '../components/ScreenTitle';
 import { api } from '../api';
 import { canWrite, isStudentOrRelative } from '../context';
 import { useDiaryContext } from '../hooks/useDiaryContext';
@@ -162,7 +163,7 @@ export function HomeworkForm() {
           <IconRafterLeft />
           {t('diary.back', { defaultValue: 'Retour' })}
         </Link>
-        <span className="visually-hidden">{title}</span>
+        <ScreenTitle title={title} />
       </div>
       {notice && (
         <div className="mb-16">

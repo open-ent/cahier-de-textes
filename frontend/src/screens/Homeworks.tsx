@@ -11,6 +11,7 @@ import { Empty } from '../components/Empty';
 import { PeriodNav } from '../components/PeriodNav';
 import { canWrite, isStudentOrRelative } from '../context';
 import { useDiaryContext } from '../hooks/useDiaryContext';
+import { schoolPeriod } from '../period';
 import { dayLabels } from '../locale';
 import { addDays, formatDate, mondayOf, sortKey, stripHtml, weekLabel, ymd } from '../utils';
 import { LoadError } from '../components/LoadError';
@@ -39,9 +40,7 @@ export function Homeworks() {
   // Période : l'année scolaire de l'établissement (à défaut, l'année scolaire calendaire en cours),
   // au lieu d'une fenêtre fixe J-30 / J+180 qui laissait la navigation par semaine sans données.
   const schoolYearQuery = useQuery({ queryKey: ['diary', 'schoolyear', structureId], queryFn: () => api.getSchoolYear(structureId), enabled: !!structureId });
-  const fallbackYear = new Date().getMonth() >= 7 ? new Date().getFullYear() : new Date().getFullYear() - 1;
-  const start = schoolYearQuery.data?.start ?? `${fallbackYear}-08-01`;
-  const end = schoolYearQuery.data?.end ?? `${fallbackYear + 1}-07-31`;
+  const { start, end } = schoolPeriod(schoolYearQuery.data, new Date());
 
   const subjectsQuery = useQuery({ queryKey: ['diary', 'subjects', structureId], queryFn: () => api.getSubjects(structureId), enabled: !!structureId });
   const classesQuery = useQuery({ queryKey: ['diary', 'classes', structureId], queryFn: () => api.getClasses(structureId, pupilView), enabled: !!structureId });

@@ -3,7 +3,7 @@
 // navigation que le composant calendrier commun du socle AngularJS (libs/infra-front, calendar.ts,
 // dont la vue « quinzaine » : 14 jours à partir du lundi). Fonctions pures, testées.
 
-import { addDays, mondayOf } from './utils';
+import { addDays, mondayOf, ymd } from './utils';
 
 export type ViewMode = 'day' | 'week' | 'fortnight' | 'month';
 
@@ -89,3 +89,14 @@ export function visibleDays(days: Date[], mode: ViewMode, opts: CalendarOptions)
 
 /** Nombre de jours par semaine affichés : 5, 6 ou 7. */
 export const daysPerWeek = (opts: CalendarOptions): number => 5 + (opts.displaySaturday ? 1 : 0) + (opts.displaySunday ? 1 : 0);
+
+/**
+ * Période de lecture de l'année scolaire. L'année enregistrée par l'établissement sert tant qu'elle n'est pas
+ * close ; sinon (rentrée non paramétrée) l'année scolaire calendaire en cours, d'août à juillet.
+ * Ex. année close le 04/07/2026, lue le 30/11/2026 → du 01/08/2026 au 31/07/2027.
+ */
+export function schoolPeriod(configured: { start: string; end: string } | null | undefined, today: Date): { start: string; end: string } {
+  if (configured && configured.end >= ymd(today)) return configured;
+  const year = today.getMonth() >= 7 ? today.getFullYear() : today.getFullYear() - 1;
+  return { start: `${year}-08-01`, end: `${year + 1}-07-31` };
+}

@@ -9,6 +9,7 @@ import { api } from '../api';
 import { Empty } from '../components/Empty';
 import { canWrite, isStudentOrRelative } from '../context';
 import { useDiaryContext } from '../hooks/useDiaryContext';
+import { schoolPeriod } from '../period';
 import { formatDate, hhmm, sortKey, stripHtml } from '../utils';
 import { LoadError } from '../components/LoadError';
 
@@ -29,9 +30,7 @@ export function Sessions() {
   // Période : l'année scolaire de l'établissement (ex. du 01/09/2026 au 04/07/2027) ; à défaut,
   // l'année scolaire calendaire en cours. Remplace une période figée qui masquait l'année en cours.
   const schoolYearQuery = useQuery({ queryKey: ['diary', 'schoolyear', structureId], queryFn: () => api.getSchoolYear(structureId), enabled: !!structureId });
-  const fallbackYear = new Date().getMonth() >= 7 ? new Date().getFullYear() : new Date().getFullYear() - 1;
-  const start = schoolYearQuery.data?.start ?? `${fallbackYear}-08-01`;
-  const end = schoolYearQuery.data?.end ?? `${fallbackYear + 1}-07-31`;
+  const { start, end } = schoolPeriod(schoolYearQuery.data, new Date());
 
   const sessionsQuery = useQuery({ queryKey: ['diary', 'sessions', structureId, start, end], queryFn: () => (ctx.profile === 'personnel' ? api.getExternalSessions(start, end, ctx.userId) : api.getOwnSessions(start, end, structureId)), enabled: !!structureId && !schoolYearQuery.isLoading });
   const subjectsQuery = useQuery({ queryKey: ['diary', 'subjects', structureId], queryFn: () => api.getSubjects(structureId), enabled: !!structureId });

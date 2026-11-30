@@ -7,6 +7,7 @@ import { IconRafterLeft } from '@open-ent/react/icons';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Chips } from '../components/Chips';
+import { ScreenTitle } from '../components/ScreenTitle';
 import { api, defaultSessionType } from '../api';
 import { canWrite, isStudentOrRelative } from '../context';
 import { useDiaryContext } from '../hooks/useDiaryContext';
@@ -264,7 +265,7 @@ export function SessionForm() {
           <IconRafterLeft />
           {t('diary.back', { defaultValue: 'Retour' })}
         </Link>
-        <span className="visually-hidden">{title}</span>
+        <ScreenTitle title={title} />
       </div>
       {notice && (
         <div className="mb-16" data-notice>

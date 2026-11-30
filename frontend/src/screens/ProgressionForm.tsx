@@ -83,7 +83,6 @@ export function ProgressionForm() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-12 mb-16">
-        <span className="visually-hidden">{progressionId ? t('diary.progression.edit', { defaultValue: 'Modifier la progression' }) : t('diary.progression.new', { defaultValue: 'Nouvelle progression' })}</span>
         <div className="d-flex gap-8">
           <Link className="btn btn-outline-tertiary btn-md" to="/progressions">{t('diary.cancel', { defaultValue: 'Annuler' })}</Link>
           {!readOnly && <button type="button" className="btn btn-filled btn-primary btn-md" disabled={save.isPending} onClick={submit}>{t('diary.save', { defaultValue: 'Enregistrer' })}</button>}

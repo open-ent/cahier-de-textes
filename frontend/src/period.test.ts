@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { daysPerWeek, initialAnchor, periodOf, step, visibleDays } from './period';
+import { daysPerWeek, initialAnchor, periodOf, step, visibleDays, schoolPeriod } from './period';
 import { ymd } from './utils';
 
 const d = (iso: string) => new Date(`${iso}T12:00:00`);
@@ -58,5 +58,20 @@ describe('jours affichés (samedi / dimanche)', () => {
   it('mois : semaines entières de 5 jours sans le week-end', () => {
     const month = periodOf('month', new Date(2026, 9, 1)).days;
     expect(visibleDays(month, 'month', {}).length % 5).toBe(0);
+  });
+});
+
+describe('schoolPeriod', () => {
+  const year = { start: '2025-09-01', end: '2026-07-04' };
+  it("garde l'année de l'établissement jusqu'à son dernier jour", () => {
+    expect(schoolPeriod(year, new Date(2026, 6, 4))).toEqual(year);
+  });
+  it("garde l'année à venir déjà enregistrée", () => {
+    const next = { start: '2026-09-01', end: '2027-07-03' };
+    expect(schoolPeriod(next, new Date(2026, 7, 20))).toEqual(next);
+  });
+  it("retombe sur l'année en cours quand celle de l'établissement est close ou absente", () => {
+    expect(schoolPeriod(year, new Date(2026, 10, 30))).toEqual({ start: '2026-08-01', end: '2027-07-31' });
+    expect(schoolPeriod(null, new Date(2026, 6, 20))).toEqual({ start: '2025-08-01', end: '2026-07-31' });
   });
 });
