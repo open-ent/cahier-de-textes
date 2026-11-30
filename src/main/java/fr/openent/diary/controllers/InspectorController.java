@@ -88,6 +88,32 @@ public class InspectorController extends ControllerHelper {
         });
     }
 
+    /**
+     * Inspecteurs d'un établissement : les comptes porteurs de la fonction ADMIN_INSPECTION (corps d'inspection,
+     * services académiques) dont le périmètre couvre l'établissement. Entcore génère un groupe de fonction par
+     * établissement du périmètre, dont l'identifiant externe se termine par « -ADMIN_INSPECTION ».
+     * Ex. : une IA-IPR de lettres rattachée au rectorat avec périmètre étendu apparaît pour chaque collège couvert ;
+     * le principal ou l'administrateur local du collège n'apparaît pas. Même règle d'accès que les habilitations.
+     */
+    @Get("/inspectors/:structureId")
+    @ApiDoc("List the inspection accounts (function ADMIN_INSPECTION) covering the structure")
+    @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+    public void getStructureInspectors(final HttpServerRequest request) {
+        final String structureId = request.params().get("structureId");
+        UserUtils.getUserInfos(eb, request, user -> checkCanManageHabilitations(user, structureId, allowed -> {
+            if (!allowed) {
+                unauthorized(request);
+                return;
+            }
+            String query = "MATCH (u:User)-[:IN]->(g:FunctionGroup)-[:DEPENDS]->(s:Structure {id: $structureId}) " +
+                    "WHERE g.externalId ENDS WITH '-ADMIN_INSPECTION' " +
+                    "RETURN DISTINCT u.id AS id, u.firstName AS firstName, u.lastName AS lastName, " +
+                    "u.displayName AS displayName ORDER BY u.lastName, u.firstName";
+            Neo4j.getInstance().execute(query, new JsonObject().put("structureId", structureId),
+                    Neo4jResult.validResultHandler(DefaultResponseHandler.arrayResponseHandler(request)));
+        }));
+    }
+
     @Delete("/inspector/:id")
     @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
     public void deleteInspector(final HttpServerRequest request) {
