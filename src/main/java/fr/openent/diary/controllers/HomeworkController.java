@@ -1,5 +1,8 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.NotebookAccess;
+import fr.openent.diary.services.InspectorService;
+import fr.openent.diary.services.impl.InspectorServiceImpl;
 import fr.openent.diary.core.constants.Actions;
 import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.security.workflow.*;
@@ -23,6 +26,7 @@ import java.util.List;
 public class HomeworkController extends ControllerHelper {
 
     private HomeworkService homeworkService;
+    private final InspectorService inspectorService = new InspectorServiceImpl();
 
 
     public HomeworkController(HomeworkService homeworkService) {
@@ -56,7 +60,8 @@ public class HomeworkController extends ControllerHelper {
             String teacherId = request.getParam("teacherId");
             List<String> audienceId = request.params().getAll("audienceId");
 
-            homeworkService.getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceId, DefaultResponseHandler.arrayResponseHandler(request));
+            homeworkService.getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceId,
+                    SessionController.ownFilter(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request)));
         });
     }
 
@@ -71,7 +76,8 @@ public class HomeworkController extends ControllerHelper {
         List<String> audienceIds = request.params().getAll("audienceId");
         String subjectId = request.getParam("subjectId");
 
-        homeworkService.getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> homeworkService.getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId,
+                NotebookAccess.filtered(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request))));
     }
 
     @Get("/homeworks/child/:startDate/:endDate/:childId/:structureId")
@@ -84,7 +90,14 @@ public class HomeworkController extends ControllerHelper {
         String structureId = request.getParam("structureId");
         String subjectId = request.getParam("subjectId");
 
-        homeworkService.getChildHomeworks(structureId, startDate, endDate, childId, subjectId, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.forChild(inspectorService, user, childId,
+                DefaultResponseHandler.arrayResponseHandler(request), response -> {
+                    if (response == null) {
+                        unauthorized(request);
+                        return;
+                    }
+                    homeworkService.getChildHomeworks(structureId, startDate, endDate, childId, subjectId, response);
+                }));
     }
 
     @Get("/homework/:id")
@@ -93,8 +106,13 @@ public class HomeworkController extends ControllerHelper {
     public void getHomework(final HttpServerRequest request) {
         UserUtils.getUserInfos(eb, request, user -> {
             long homeworkId = Long.parseLong(request.getParam("id"));
-            homeworkService.getHomework(homeworkId, user, DefaultResponseHandler.defaultResponseHandler(request));
-
+            NotebookAccess.checkHomework(inspectorService, user, homeworkId, allowed -> {
+                if (!allowed) {
+                    unauthorized(request);
+                    return;
+                }
+                homeworkService.getHomework(homeworkId, user, DefaultResponseHandler.defaultResponseHandler(request));
+            });
         });
     }
 
@@ -105,8 +123,14 @@ public class HomeworkController extends ControllerHelper {
         UserUtils.getUserInfos(eb, request, user -> {
             long homeworkId = Long.parseLong(request.getParam("id"));
             String studentId = (request.getParam("studentId"));
-            homeworkService.getHomeworkStudent(homeworkId,studentId, user, DefaultResponseHandler.defaultResponseHandler(request));
-
+            // L'état « fait » d'un élève : le sien, celui de son enfant, ou pour un adulte de l'établissement du devoir.
+            NotebookAccess.checkHomework(inspectorService, user, homeworkId, allowed -> NotebookAccess.isSelfOrParent(user, studentId, own -> {
+                if (!allowed || (!own && WorkflowUtils.isStudentOrRelative(user))) {
+                    unauthorized(request);
+                    return;
+                }
+                homeworkService.getHomeworkStudent(homeworkId, studentId, user, DefaultResponseHandler.defaultResponseHandler(request));
+            }));
         });
     }
 

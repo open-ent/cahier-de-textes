@@ -1,5 +1,7 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.NotebookAccess;
+import fr.openent.diary.services.impl.InspectorServiceImpl;
 import fr.openent.diary.security.workflow.SessionModificationPropose;
 import fr.openent.diary.security.workflow.SessionModificationRespond;
 import fr.openent.diary.security.workflow.SessionRead;
@@ -41,7 +43,13 @@ public class SessionModificationController extends ControllerHelper {
     @ResourceFilter(SessionRead.class)
     public void listForSession(final HttpServerRequest request) {
         long sessionId = Long.parseLong(request.getParam("id"));
-        sessionModificationService.listForSession(sessionId, renderAllAsArray(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.checkSession(new InspectorServiceImpl(), user, sessionId, allowed -> {
+            if (!allowed) {
+                unauthorized(request);
+                return;
+            }
+            sessionModificationService.listForSession(sessionId, renderAllAsArray(request));
+        }));
     }
 
     @Get("/session/modification/pending")

@@ -134,7 +134,7 @@ public class InspectorController extends ControllerHelper {
      * d'établissement). Ex. : le chef du collège S peut habiliter un inspecteur sur un enseignant de S, pas sur un
      * enseignant du lycée L ; un inspecteur ne peut pas s'habiliter lui-même.
      */
-    private void checkCanManageHabilitations(UserInfos user, String structureId, Handler<Boolean> handler) {
+    static void checkCanManageHabilitations(UserInfos user, String structureId, Handler<Boolean> handler) {
         if (canManageHabilitations(user, structureId)) {
             handler.handle(true);
             return;

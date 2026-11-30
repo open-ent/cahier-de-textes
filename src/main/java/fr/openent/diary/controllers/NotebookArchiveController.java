@@ -1,5 +1,8 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.NotebookAccess;
+import org.entcore.common.user.UserUtils;
+import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.models.ZIPFile;
 import fr.openent.diary.security.*;
 import fr.openent.diary.security.workflow.*;
@@ -49,6 +52,15 @@ public class NotebookArchiveController extends BaseController {
     public void searchTeachers(final HttpServerRequest request) {
     }
 
+    /** Hors de ses établissements, un usager reçoit une réponse vide (listes) ou un refus (fichiers : empty null). */
+    private void ifArchivesReadable(HttpServerRequest request, String structureId, JsonObject empty, Runnable action) {
+        UserUtils.getUserInfos(eb, request, user -> {
+            if (NotebookAccess.canReadArchives(user, structureId)) action.run();
+            else if (empty != null) renderJson(request, empty);
+            else unauthorized(request);
+        });
+    }
+
     @Get("/structures/:structureId/notebooks/archives")
     @ApiDoc("Get notebook archives")
     @SecuredAction(value = "", type = ActionType.RESOURCE)
@@ -65,15 +77,17 @@ public class NotebookArchiveController extends BaseController {
         Integer page = params.get("page") != null ? Integer.parseInt(params.get("page")) : null;
         String limit = params.get("limit");
         String offset = params.get("offset");
-        archiveService.get(structureId, schoolYear, teacherNames, audienceLabels, page,
-                limit, offset, result -> {
-                    if (result.failed()) {
-                        log.error(result.cause().getMessage());
-                        renderError(request);
-                        return;
-                    }
-                    renderJson(request, result.result());
-                });
+        ifArchivesReadable(request, structureId, new JsonObject().put("all", new JsonArray()).put("page", 0).put("page_count", 0), () -> {
+            archiveService.get(structureId, schoolYear, teacherNames, audienceLabels, page,
+                    limit, offset, result -> {
+                        if (result.failed()) {
+                            log.error(result.cause().getMessage());
+                            renderError(request);
+                            return;
+                        }
+                        renderJson(request, result.result());
+                    });
+        });
     }
 
 
@@ -86,16 +100,18 @@ public class NotebookArchiveController extends BaseController {
         MultiMap params = request.params();
         String structureId = params.get("structureId");
 
-        archiveService.getArchiveYears(structureId, result -> {
-            if (result.failed()) {
-                log.error(result.cause().getMessage());
-                renderError(request);
-                return;
-            }
-            List<String> schoolYears = ((List<JsonObject>) result.result().getList()).stream()
-                    .map(yearObject -> yearObject.getString("archive_school_year"))
-                    .collect(Collectors.toList());
-            renderJson(request, new JsonObject().put("archiveSchoolYears", schoolYears));
+        ifArchivesReadable(request, structureId, new JsonObject().put("archiveSchoolYears", new JsonArray()), () -> {
+            archiveService.getArchiveYears(structureId, result -> {
+                if (result.failed()) {
+                    log.error(result.cause().getMessage());
+                    renderError(request);
+                    return;
+                }
+                List<String> schoolYears = ((List<JsonObject>) result.result().getList()).stream()
+                        .map(yearObject -> yearObject.getString("archive_school_year"))
+                        .collect(Collectors.toList());
+                renderJson(request, new JsonObject().put("archiveSchoolYears", schoolYears));
+            });
         });
     }
 
@@ -109,16 +125,18 @@ public class NotebookArchiveController extends BaseController {
         String structureId = params.get("structureId");
         String teacherName = params.get("teacherName");
 
-        archiveService.searchTeacher(structureId, teacherName, result -> {
-            if (result.failed()) {
-                log.error(result.cause().getMessage());
-                renderError(request);
-                return;
-            }
-            List<String> displayNames = ((List<JsonObject>) result.result().getList()).stream()
-                    .map(nameObject -> nameObject.getString("displayname"))
-                    .collect(Collectors.toList());
-            renderJson(request, new JsonObject().put("teacherNames", displayNames));
+        ifArchivesReadable(request, structureId, new JsonObject().put("teacherNames", new JsonArray()), () -> {
+            archiveService.searchTeacher(structureId, teacherName, result -> {
+                if (result.failed()) {
+                    log.error(result.cause().getMessage());
+                    renderError(request);
+                    return;
+                }
+                List<String> displayNames = ((List<JsonObject>) result.result().getList()).stream()
+                        .map(nameObject -> nameObject.getString("displayname"))
+                        .collect(Collectors.toList());
+                renderJson(request, new JsonObject().put("teacherNames", displayNames));
+            });
         });
     }
 
@@ -132,17 +150,19 @@ public class NotebookArchiveController extends BaseController {
         String structureId = params.get("structureId");
         String audienceName = params.get("audienceName");
 
-        archiveService.searchAudience(structureId, audienceName, result -> {
-            if (result.failed()) {
-                log.error(result.cause().getMessage());
-                renderError(request);
-                return;
-            }
+        ifArchivesReadable(request, structureId, new JsonObject().put("audienceNames", new JsonArray()), () -> {
+            archiveService.searchAudience(structureId, audienceName, result -> {
+                if (result.failed()) {
+                    log.error(result.cause().getMessage());
+                    renderError(request);
+                    return;
+                }
 
-            List<String> audienceLabels = ((List<JsonObject>) result.result().getList()).stream()
-                    .map(labelObject -> labelObject.getString("audience_label"))
-                    .collect(Collectors.toList());
-            renderJson(request, new JsonObject().put("audienceNames", audienceLabels));
+                List<String> audienceLabels = ((List<JsonObject>) result.result().getList()).stream()
+                        .map(labelObject -> labelObject.getString("audience_label"))
+                        .collect(Collectors.toList());
+                renderJson(request, new JsonObject().put("audienceNames", audienceLabels));
+            });
         });
     }
 
@@ -162,53 +182,55 @@ public class NotebookArchiveController extends BaseController {
             archiveId.add(Integer.valueOf(id));
         }
 
-        archiveService.getNotebookArchivePdfInfos(structureId, archiveId, res -> {
-            if (res.failed()) {
-                String message = "[Diary@NotebookArchiveController::exportNotebookArchives] Error fetching notebook archive PDF ids.";
-                log.error(message);
-            } else {
-                JsonArray pdfInfos = res.result();
-
-                if (pdfInfos.size() == 1) {
-                    String fileId = pdfInfos.getJsonObject(0).getString("file_id", null);
-                    this.exportPDFService.getPDF(fileId, pdf -> {
-                        if (pdf != null) {
-                            request.response()
-                                    .putHeader("Content-type", "application/pdf; charset=utf-8")
-                                    .putHeader("Content-Disposition", "attachment; filename=" +
-                                            archiveService.getPDFName(pdfInfos.getJsonObject(0)) + ".pdf")
-                                    .end(pdf);
-                        } else {
-                            String message = "[Diary@NotebookArchiveController::exportNotebookArchives] PDF file not found.";
-                            log.error(message);
-                        }
-                    });
+        ifArchivesReadable(request, structureId, null, () -> {
+            archiveService.getNotebookArchivePdfInfos(structureId, archiveId, res -> {
+                if (res.failed()) {
+                    String message = "[Diary@NotebookArchiveController::exportNotebookArchives] Error fetching notebook archive PDF ids.";
+                    log.error(message);
                 } else {
-                    List<String> fileIds = new ArrayList<>();
-                    JsonObject fileNames = new JsonObject();
+                    JsonArray pdfInfos = res.result();
 
-                    for (int i = 0; i < pdfInfos.size(); i++) {
+                    if (pdfInfos.size() == 1) {
+                        String fileId = pdfInfos.getJsonObject(0).getString("file_id", null);
+                        this.exportPDFService.getPDF(fileId, pdf -> {
+                            if (pdf != null) {
+                                request.response()
+                                        .putHeader("Content-type", "application/pdf; charset=utf-8")
+                                        .putHeader("Content-Disposition", "attachment; filename=" +
+                                                archiveService.getPDFName(pdfInfos.getJsonObject(0)) + ".pdf")
+                                        .end(pdf);
+                            } else {
+                                String message = "[Diary@NotebookArchiveController::exportNotebookArchives] PDF file not found.";
+                                log.error(message);
+                            }
+                        });
+                    } else {
+                        List<String> fileIds = new ArrayList<>();
+                        JsonObject fileNames = new JsonObject();
 
-                        String fileId = pdfInfos.getJsonObject(i).getString("file_id", null);
-                        fileIds.add(fileId);
-                        fileNames.put(fileId, archiveService.getPDFName(pdfInfos.getJsonObject(i)) + ".pdf");
+                        for (int i = 0; i < pdfInfos.size(); i++) {
+
+                            String fileId = pdfInfos.getJsonObject(i).getString("file_id", null);
+                            fileIds.add(fileId);
+                            fileNames.put(fileId, archiveService.getPDFName(pdfInfos.getJsonObject(i)) + ".pdf");
+                        }
+
+                        ZIPFile zipFile = new ZIPFile(archiveService.getZIPName());
+
+                        this.exportZIPService.getZIP(fileIds, fileNames, zipFile, zip -> {
+                            request.response().putHeader("Content-Disposition", "attachment; filename="
+                                    + archiveService.getZIPName() + ".zip")
+                                    .putHeader("Content-Type", "application/octet-stream")
+                                    .putHeader("Content-Description", "File Transfer")
+                                    .putHeader("Content-Transfer-Encoding", "binary")
+                                    .sendFile(zip.result());
+
+                            Promise<Void> deleteZipPromise = Promise.promise();
+                            this.exportZIPService.deleteZIP(zipFile, deleteZipPromise);
+                        });
                     }
-
-                    ZIPFile zipFile = new ZIPFile(archiveService.getZIPName());
-
-                    this.exportZIPService.getZIP(fileIds, fileNames, zipFile, zip -> {
-                        request.response().putHeader("Content-Disposition", "attachment; filename="
-                                + archiveService.getZIPName() + ".zip")
-                                .putHeader("Content-Type", "application/octet-stream")
-                                .putHeader("Content-Description", "File Transfer")
-                                .putHeader("Content-Transfer-Encoding", "binary")
-                                .sendFile(zip.result());
-
-                        Promise<Void> deleteZipPromise = Promise.promise();
-                        this.exportZIPService.deleteZIP(zipFile, deleteZipPromise);
-                    });
                 }
-            }
+            });
         });
     }
 
@@ -219,7 +241,16 @@ public class NotebookArchiveController extends BaseController {
     public void generateNotebookArchives(final HttpServerRequest request) {
         MultiMap params = request.params();
         String structureId = params.get("structureId");
-        RequestUtils.bodyToJson(request, pathPrefix + "archiveProcess", body -> archiveService.launchArchivesWorker(structureId, body.getInteger("schoolYear"),
-                DefaultResponseHandler.defaultResponseHandler(request)));
+        // Traitement de fin d'année, sans retour : réservé au super-administrateur, à l'ADML et à la direction de
+        // l'établissement. Le droit de consultation (AdminAccess), que portent aussi les enseignants, ne suffit pas.
+        RequestUtils.bodyToJson(request, pathPrefix + "archiveProcess", body -> UserUtils.getUserInfos(eb, request, user ->
+                InspectorController.checkCanManageHabilitations(user, structureId, allowed -> {
+                    if (!allowed || WorkflowUtils.isStudentOrRelative(user)) {
+                        unauthorized(request);
+                        return;
+                    }
+                    archiveService.launchArchivesWorker(structureId, body.getInteger("schoolYear"),
+                            DefaultResponseHandler.defaultResponseHandler(request));
+                })));
     }
 }

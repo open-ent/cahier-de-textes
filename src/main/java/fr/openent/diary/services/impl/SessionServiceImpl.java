@@ -203,7 +203,14 @@ public class SessionServiceImpl extends DBService implements SessionService {
                 for (int i = 0; i < result.size(); i++) {
                     listAudienceId.add(result.getJsonObject(i).getString("audienceId"));
                 }
+                // Sans classe ni groupe, une liste vide ne filtrerait rien : toutes les séances de la plateforme.
+                if (listAudienceId.isEmpty()) {
+                    handler.handle(new Either.Right<>(new JsonArray()));
+                    return;
+                }
                 this.getSessions(structureId, startDate, endDate, null, listAudienceId, null, listSubjectId, true, false, false, false, false, handler);
+            } else {
+                handler.handle(new Either.Left<>(response.left().getValue()));
             }
         });
     }

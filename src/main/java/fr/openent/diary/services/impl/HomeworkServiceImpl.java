@@ -128,7 +128,14 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
                 for (int i = 0; i < result.size(); i++) {
                     listAudienceId.add(result.getJsonObject(i).getString("audienceId"));
                 }
+                // Sans classe ni groupe, une liste vide ne filtrerait rien : tous les devoirs de la plateforme.
+                if (listAudienceId.isEmpty()) {
+                    handler.handle(new Either.Right<>(new JsonArray()));
+                    return;
+                }
                 this.getStudentHomeworks(structureId, childId, startDate, endDate, null, listAudienceId, null, subjectId, true,  handler);
+            } else {
+                handler.handle(new Either.Left<>(response.left().getValue()));
             }
         });
     }

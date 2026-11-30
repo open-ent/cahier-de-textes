@@ -84,4 +84,63 @@ public class NotebookAccessTest {
     public void sansSessionAucunAcces() {
         Assert.assertTrue(NotebookAccess.allowedTeachers(null, "S", null).isEmpty());
     }
+
+    @Test
+    public void seanceLisibleSelonSonEnseignant() {
+        io.vertx.core.json.JsonObject session = new io.vertx.core.json.JsonObject().put("structure_id", "S").put("teacher_id", "T1");
+        Assert.assertTrue(NotebookAccess.readable(session, null));
+        Assert.assertTrue(NotebookAccess.readable(session, set("T1", "U")));
+        Assert.assertFalse(NotebookAccess.readable(session, set("T2", "U")));
+        Assert.assertFalse(NotebookAccess.readable(session, Collections.emptySet()));
+    }
+
+    @Test
+    public void eleveEtParentLisentDansLeurEtablissementSeulement() {
+        for (String type : Arrays.asList("Student", "Relative")) {
+            Assert.assertNull(NotebookAccess.allowedTeachers(user(type, "S"), "S", null));
+            Assert.assertEquals(set("U"), NotebookAccess.allowedTeachers(user(type, "S"), "L", null));
+        }
+    }
+
+    private io.vertx.core.json.JsonObject row(String structureId, String teacherId) {
+        return new io.vertx.core.json.JsonObject().put("structure_id", structureId).put("teacher_id", teacherId);
+    }
+
+    @Test
+    public void listesFiltreesParEtablissement() {
+        Map<String, Set<String>> allowed = new HashMap<>();
+        allowed.put("S", null);
+        allowed.put("L", set("T1"));
+        io.vertx.core.json.JsonArray rows = new io.vertx.core.json.JsonArray()
+                .add(row("S", "T9")).add(row("L", "T1")).add(row("L", "T2")).add(row("X", "T1")).add(row(null, "T1"));
+        Assert.assertEquals(new io.vertx.core.json.JsonArray().add(row("S", "T9")).add(row("L", "T1")),
+                NotebookAccess.keepReadable(rows, allowed));
+    }
+
+    @Test
+    public void brouillonsRetires() {
+        io.vertx.core.json.JsonObject published = new io.vertx.core.json.JsonObject().put("is_published", true);
+        io.vertx.core.json.JsonArray rows = new io.vertx.core.json.JsonArray().add(published)
+                .add(new io.vertx.core.json.JsonObject().put("is_published", false)).add(new io.vertx.core.json.JsonObject()).addNull();
+        Assert.assertEquals(new io.vertx.core.json.JsonArray().add(published), NotebookAccess.publishedOnly(rows));
+        Assert.assertTrue(NotebookAccess.publishedOnly(null).isEmpty());
+    }
+
+    @Test
+    public void archivesDeSonEtablissement() {
+        Assert.assertTrue(NotebookAccess.canReadArchives(user("Teacher", "S"), "S"));
+        Assert.assertFalse(NotebookAccess.canReadArchives(user("Personnel", "R"), "S"));
+        Assert.assertFalse(NotebookAccess.canReadArchives(null, "S"));
+    }
+
+    @Test
+    public void donneesDeLEleveParLuiMeme() {
+        boolean[] r = new boolean[1];
+        NotebookAccess.isSelfOrParent(user("Student", "S"), "U", x -> r[0] = x);
+        Assert.assertTrue(r[0]);
+        for (String type : Arrays.asList("Student", "Teacher", "Personnel")) {
+            NotebookAccess.isSelfOrParent(user(type, "S"), "autre", x -> r[0] = x);
+            Assert.assertFalse(type, r[0]);
+        }
+    }
 }

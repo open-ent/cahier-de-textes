@@ -1,5 +1,12 @@
 package fr.openent.diary.controllers;
 
+import fr.wseduc.webutils.Either;
+import io.vertx.core.Handler;
+import io.vertx.core.json.JsonObject;
+import org.entcore.common.user.UserInfos;
+import fr.openent.diary.security.NotebookAccess;
+import fr.openent.diary.services.InspectorService;
+import fr.openent.diary.services.impl.InspectorServiceImpl;
 import fr.openent.diary.core.constants.Actions;
 import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.security.workflow.*;
@@ -29,6 +36,7 @@ import java.util.List;
 public class SessionController extends ControllerHelper {
 
     private SessionService sessionService;
+    private final InspectorService inspectorService = new InspectorServiceImpl();
     private ExportPDFService exportPDFService;
 
     public SessionController(SessionService sessionService) {
@@ -60,8 +68,14 @@ public class SessionController extends ControllerHelper {
             List<String> audienceIds = request.params().getAll("audienceId");
             String subjectId = request.getParam("subjectId");
 
-            sessionService.getOwnSessions(structureId, startDate, endDate, audienceIds, subjectId, user, DefaultResponseHandler.arrayResponseHandler(request));
+            sessionService.getOwnSessions(structureId, startDate, endDate, audienceIds, subjectId, user,
+                    ownFilter(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request)));
         });
+    }
+
+    /** Un élève ne reçoit que ses classes ; un enseignant peut demander un collègue, donc filtré. */
+    static Handler<Either<String, JsonArray>> ownFilter(InspectorService service, UserInfos user, Handler<Either<String, JsonArray>> response) {
+        return WorkflowUtils.PROFILE_STUDENT.equals(user.getType()) ? response : NotebookAccess.filtered(service, user, response);
     }
 
 
@@ -75,7 +89,8 @@ public class SessionController extends ControllerHelper {
         String teacherId = request.getParam("teacherId");
         String subjectId = request.getParam("subjectId");
 
-        sessionService.getExternalSessions(startDate, endDate, teacherId, audienceIds, subjectId, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> sessionService.getExternalSessions(startDate, endDate, teacherId, audienceIds, subjectId,
+                NotebookAccess.filtered(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request))));
     }
 
     @Get("/sessions/child/:startDate/:endDate/:childId")
@@ -88,7 +103,14 @@ public class SessionController extends ControllerHelper {
         String childId = request.getParam("childId");
         List<String> listSubjectId = request.getParam("subjectId") != null ? Arrays.asList(request.getParam("subjectId").split("\\s*,\\s*")) : null;
 
-        sessionService.getChildSessions(structureId, startDate, endDate, childId, listSubjectId, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.forChild(inspectorService, user, childId,
+                DefaultResponseHandler.arrayResponseHandler(request), response -> {
+                    if (response == null) {
+                        unauthorized(request);
+                        return;
+                    }
+                    sessionService.getChildSessions(structureId, startDate, endDate, childId, listSubjectId, response);
+                }));
     }
 
 
@@ -106,9 +128,9 @@ public class SessionController extends ControllerHelper {
         List<String> listTeacherId = request.getParam("teachersId") != null ? Arrays.asList(request.getParam("teachersId").split("\\s*,\\s*")) : null;
         List<String> listAudienceId = request.getParam("audienceId") != null ? Arrays.asList(request.getParam("audienceId").split("\\s*,\\s*")) : null;
         String StructureId = request.getParam("structureId") != null ? request.getParam("structureId") : null;
-        sessionService.getSessionsAndHomeworksWithVisas(StructureId, startDate, endDate, null, listAudienceId,
+        UserUtils.getUserInfos(eb, request, user -> sessionService.getSessionsAndHomeworksWithVisas(StructureId, startDate, endDate, null, listAudienceId,
                 listTeacherId, null, published, notPublished, vised, notVised,
-                DefaultResponseHandler.arrayResponseHandler(request));
+                NotebookAccess.filtered(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request))));
     }
 
 
@@ -117,7 +139,20 @@ public class SessionController extends ControllerHelper {
     @ResourceFilter(SessionRead.class)
     public void getSession(final HttpServerRequest request) {
         long sessionId = Long.parseLong(request.getParam("id"));
-        sessionService.getSession(sessionId, DefaultResponseHandler.defaultResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.checkSession(inspectorService, user, sessionId, allowed -> {
+            if (!allowed) {
+                unauthorized(request);
+                return;
+            }
+            sessionService.getSession(sessionId, result -> {
+                if (result.isRight() && WorkflowUtils.isStudentOrRelative(user)) {
+                    JsonObject session = result.right().getValue();
+                    session.put("homeworks", NotebookAccess.publishedOnly(session.getJsonArray("homeworks")));
+                    session.put("from_homeworks", NotebookAccess.publishedOnly(session.getJsonArray("from_homeworks")));
+                }
+                DefaultResponseHandler.defaultResponseHandler(request).handle(result);
+            });
+        }));
     }
 
     @Post("/session")
