@@ -515,8 +515,7 @@ public class SessionServiceImpl extends DBService implements SessionService {
                     " FROM " + Diary.DIARY_SCHEMA + ".homework h " +
                     " LEFT JOIN " + Diary.DIARY_SCHEMA + ".homework_type AS type ON type.id = h.type_id " +
                     " LEFT JOIN " + Diary.DIARY_SCHEMA + ".homework_visa AS homework_visa ON homework_visa.homework_id = h.id " +
-                    " LEFT JOIN " + Diary.DIARY_SCHEMA + ".visa AS visa ON visa.id = homework_visa.visa_id " +
-                    " WHERE h.archive_school_year IS NULL ";
+                    " LEFT JOIN " + Diary.DIARY_SCHEMA + ".visa AS visa ON visa.id = homework_visa.visa_id ";
 
             query += filterItemByVisa(structureID, startDate, endDate, ownerId, listAudienceId, listTeacherId, listSubjectId,
                     published, notPublished, vised, notVised, true, values, HOMEWORK);

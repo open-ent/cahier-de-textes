@@ -1,5 +1,6 @@
 package fr.openent.diary.security.workflow;
 
+import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.helper.FutureHelper;
 import fr.wseduc.webutils.http.Binding;
 import io.vertx.core.Future;
@@ -17,6 +18,11 @@ public class NotebookRead implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest resourceRequest, Binding binding, UserInfos user,
                           Handler<Boolean> handler) {
+        // La lecture de séances et de devoirs, que portent élèves et parents, n'ouvre pas les cahiers (brouillons compris).
+        if (WorkflowUtils.isStudentOrRelative(user)) {
+            handler.handle(false);
+            return;
+        }
         this.canAccessHomeworkAndSession(resourceRequest, user)
                 .onSuccess(handler)
                 .onFailure(err -> handler.handle(false));

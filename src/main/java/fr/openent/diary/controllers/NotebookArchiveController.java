@@ -55,7 +55,7 @@ public class NotebookArchiveController extends BaseController {
     /** Hors de ses établissements, un usager reçoit une réponse vide (listes) ou un refus (fichiers : empty null). */
     private void ifArchivesReadable(HttpServerRequest request, String structureId, JsonObject empty, Runnable action) {
         UserUtils.getUserInfos(eb, request, user -> {
-            if (NotebookAccess.canReadArchives(user, structureId)) action.run();
+            if (NotebookAccess.belongsToStructure(user, structureId)) action.run();
             else if (empty != null) renderJson(request, empty);
             else unauthorized(request);
         });

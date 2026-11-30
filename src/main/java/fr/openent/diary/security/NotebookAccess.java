@@ -194,8 +194,8 @@ public final class NotebookAccess {
         });
     }
 
-    /** Archives : elles ne portent pas l'identifiant de l'enseignant, seul l'établissement peut être contrôlé. */
-    public static boolean canReadArchives(UserInfos user, String structureId) {
+    /** Archives et recherche : sans enseignant à comparer, seul l'établissement peut être contrôlé. */
+    public static boolean belongsToStructure(UserInfos user, String structureId) {
         return user != null && belongsTo(user, structureId);
     }
 

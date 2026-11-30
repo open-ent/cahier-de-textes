@@ -128,9 +128,9 @@ public class NotebookAccessTest {
 
     @Test
     public void archivesDeSonEtablissement() {
-        Assert.assertTrue(NotebookAccess.canReadArchives(user("Teacher", "S"), "S"));
-        Assert.assertFalse(NotebookAccess.canReadArchives(user("Personnel", "R"), "S"));
-        Assert.assertFalse(NotebookAccess.canReadArchives(null, "S"));
+        Assert.assertTrue(NotebookAccess.belongsToStructure(user("Teacher", "S"), "S"));
+        Assert.assertFalse(NotebookAccess.belongsToStructure(user("Personnel", "R"), "S"));
+        Assert.assertFalse(NotebookAccess.belongsToStructure(null, "S"));
     }
 
     @Test

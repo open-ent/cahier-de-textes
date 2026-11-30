@@ -8,13 +8,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Élèves et parents n'écrivent pas, quel que soit le droit porté par leur session. */
+/** Élèves et parents n'écrivent pas et ne consultent que leurs données, quel que soit le droit de leur session. */
 public class WorkflowUtilsTest {
 
-    private static final List<String> WRITES = Arrays.asList(WorkflowUtils.SESSION_MANAGE, WorkflowUtils.SESSION_PUBLISH,
+    private static final List<String> STAFF = Arrays.asList(WorkflowUtils.SESSION_MANAGE, WorkflowUtils.SESSION_PUBLISH,
             WorkflowUtils.HOMEWORK_MANAGE, WorkflowUtils.HOMEWORK_PUBLISH, WorkflowUtils.VIESCO_SETTING_INIT_DATA,
             WorkflowUtils.VIESCO_SETTING_HOMEWORK_AND_SESSION_TYPE_MANAGE, WorkflowUtils.ADMIN_VISA_MANAGE,
-            WorkflowUtils.ADMIN_VISA_MASS_MANAGE);
+            WorkflowUtils.ADMIN_VISA_MASS_MANAGE, WorkflowUtils.ADMIN_VISA_READ, WorkflowUtils.ADMIN_ACCESS,
+            WorkflowUtils.ACCESS_EXTERNAL_DATA, WorkflowUtils.DIARY_SEARCH, WorkflowUtils.NOTEBOOK_ARCHIVE_READ,
+            WorkflowUtils.NOTEBOOK_ARCHIVE_SEARCH_TEACHERS);
     private static final List<String> READS = Arrays.asList(WorkflowUtils.VIEW, WorkflowUtils.SESSION_READ,
             WorkflowUtils.HOMEWORK_READ, WorkflowUtils.HOMEWORK_SET_PROGRESS, WorkflowUtils.ACCESS_CHILD_DATA);
 
@@ -30,9 +32,9 @@ public class WorkflowUtilsTest {
     }
 
     @Test
-    public void elevesEtParentsNEcriventPas() {
+    public void elevesEtParentsSansDroitsDAdulte() {
         for (String type : Arrays.asList("Student", "Relative"))
-            for (String right : WRITES) Assert.assertFalse(type + " " + right, WorkflowUtils.hasRight(user(type, WRITES), right));
+            for (String right : STAFF) Assert.assertFalse(type + " " + right, WorkflowUtils.hasRight(user(type, STAFF), right));
     }
 
     @Test
@@ -44,7 +46,7 @@ public class WorkflowUtilsTest {
     @Test
     public void lesAutresProfilsSuiventLeursDroits() {
         for (String type : Arrays.asList("Teacher", "Personnel", "Guest")) {
-            for (String right : WRITES) Assert.assertTrue(type + " " + right, WorkflowUtils.hasRight(user(type, WRITES), right));
+            for (String right : STAFF) Assert.assertTrue(type + " " + right, WorkflowUtils.hasRight(user(type, STAFF), right));
             Assert.assertFalse(WorkflowUtils.hasRight(user(type, READS), WorkflowUtils.SESSION_MANAGE));
         }
     }

@@ -1,5 +1,6 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.NotebookAccess;
 import fr.openent.diary.Diary;
 import fr.openent.diary.security.workflow.AdminAccess;
 import fr.openent.diary.security.workflow.SearchRight;
@@ -97,7 +98,16 @@ public class SearchController extends ControllerHelper {
     public void search(HttpServerRequest request) {
         if (request.params().contains("q") && !"".equals(request.params().get("q").trim())
                 && request.params().contains("structureId")) {
-            searchService.search(request.getParam("q"), request.getParam("structureId"), arrayResponseHandler(request));
+            UserUtils.getUserInfos(eb, request, user -> {
+                // Rattaché, ADML de l'établissement ou super-administrateur : la réponse nomme élèves et groupes.
+                if (NotebookAccess.belongsToStructure(user, request.getParam("structureId"))) {
+                    searchService.search(request.getParam("q"), request.getParam("structureId"), arrayResponseHandler(request));
+                } else {
+                    unauthorized(request);
+                }
+            });
+        } else {
+            badRequest(request);
         }
     }
 
