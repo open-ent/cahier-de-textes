@@ -15,23 +15,28 @@ export interface RouteTab {
   icon?: ReactNode;
 }
 
-/** Onglets qui changent de page. */
+/**
+ * Onglets qui changent de page. Le `<nav>` étiqueté est le repère de navigation du module (lecteurs
+ * d'écran, specs e2e) : un `<ul>` porteur d'un `aria-label` n'en est pas un.
+ */
 export function RouteTabs({ tabs, label }: { tabs: RouteTab[]; label: string }) {
   return (
-    <ul className="nav nav-tabs" aria-label={label}>
-      {tabs.map((tab) => (
-        <li className="nav-item" key={tab.to}>
-          <NavLink
-            to={tab.to}
-            end={tab.end}
-            className={({ isActive }) => `nav-link ${isActive ? 'selected' : ''}`}
-          >
-            {tab.icon}
-            {tab.label}
-          </NavLink>
-        </li>
-      ))}
-    </ul>
+    <nav aria-label={label}>
+      <ul className="nav nav-tabs">
+        {tabs.map((tab) => (
+          <li className="nav-item" key={tab.to}>
+            <NavLink
+              to={tab.to}
+              end={tab.end}
+              className={({ isActive }) => `nav-link ${isActive ? 'selected' : ''}`}
+            >
+              {tab.icon}
+              {tab.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
