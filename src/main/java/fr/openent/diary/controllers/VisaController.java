@@ -1,5 +1,9 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.NotebookAccess;
+import fr.openent.diary.services.InspectorService;
+import fr.openent.diary.services.impl.InspectorServiceImpl;
+import java.util.Set;
 import fr.openent.diary.core.constants.Actions;
 import fr.openent.diary.security.WorkflowUtils;
 import fr.openent.diary.security.workflow.AdminVisaManage;
@@ -40,6 +44,7 @@ import static org.entcore.common.http.response.DefaultResponseHandler.arrayRespo
 public class VisaController extends ControllerHelper {
 
     private final VisaService visaService;
+    private final InspectorService inspectorService = new InspectorServiceImpl();
     private ExportPDFService exportPDFService;
     private final Storage storage;
 
@@ -66,8 +71,26 @@ public class VisaController extends ControllerHelper {
         String structure_id = params.get("structure_id");
         List<String> sessionsIds = params.getAll("session_id");
         List<String> homeworksIds = params.getAll("homework_id");
-        visaService.getVisasFromSessionsAndHomework(structure_id, sessionsIds, homeworksIds,
-                DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.resolve(inspectorService, user, structure_id, access -> {
+            Handler<Either<String, JsonArray>> handler = arrayResponseHandler(request);
+            if (access.isLeft()) {
+                handler.handle(new Either.Left<>(access.left().getValue()));
+                return;
+            }
+            Set<String> teachers = access.right().getValue();
+            visaService.getVisasFromSessionsAndHomework(structure_id, sessionsIds, homeworksIds, result -> {
+                if (result.isLeft() || teachers == null) {
+                    handler.handle(result);
+                    return;
+                }
+                JsonArray visible = new JsonArray();
+                for (int i = 0; i < result.right().getValue().size(); i++) {
+                    JsonObject visa = result.right().getValue().getJsonObject(i);
+                    if (teachers.contains(visa.getString("teacher_id"))) visible.add(visa);
+                }
+                handler.handle(new Either.Right<>(visible));
+            });
+        }));
     }
 
     @Post("/visas")
@@ -128,14 +151,25 @@ public class VisaController extends ControllerHelper {
     public void getVisaPdf(final HttpServerRequest request) {
         String visaId = request.getParam("id");
         visaService.getVisaPdfDetails(visaId, visa -> {
-            String pdfId = visa.right().getValue().getString("pdf_details");
-            this.exportPDFService.getPDF(pdfId, pdf ->
-                    request.response()
-                            .putHeader("Content-type", "application/pdf; charset=utf-8")
-                            .putHeader("Content-Disposition", "attachment; filename=" + visaService.getPDFName(visa.right().getValue()))
-                            .end(pdf)
-            );
-
+            if (visa.isLeft() || visa.right().getValue().getString("pdf_details") == null) {
+                notFound(request);
+                return;
+            }
+            JsonObject details = visa.right().getValue();
+            UserUtils.getUserInfos(eb, request, user -> NotebookAccess.resolve(inspectorService, user, details.getString("structure_id"), access -> {
+                // Le PDF d'un visa porte le contenu des séances : même règle que la lecture du cahier.
+                if (access.isLeft() || (access.right().getValue() != null
+                        && !access.right().getValue().contains(details.getString("teacher_id")))) {
+                    unauthorized(request);
+                    return;
+                }
+                this.exportPDFService.getPDF(details.getString("pdf_details"), pdf ->
+                        request.response()
+                                .putHeader("Content-type", "application/pdf; charset=utf-8")
+                                .putHeader("Content-Disposition", "attachment; filename=" + visaService.getPDFName(details))
+                                .end(pdf)
+                );
+            }));
         });
     }
 

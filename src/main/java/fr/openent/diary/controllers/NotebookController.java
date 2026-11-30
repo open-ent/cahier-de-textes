@@ -3,6 +3,7 @@ package fr.openent.diary.controllers;
 
 import fr.openent.diary.core.constants.Field;
 import fr.openent.diary.helper.FutureHelper;
+import fr.openent.diary.security.NotebookAccess;
 import fr.openent.diary.security.workflow.HomeworkRead;
 import fr.openent.diary.security.workflow.NotebookRead;
 import fr.openent.diary.security.workflow.SessionRead;
@@ -10,12 +11,12 @@ import fr.openent.diary.services.InspectorService;
 import fr.openent.diary.services.NotebookService;
 import fr.openent.diary.services.impl.DefaultNotebookService;
 import fr.openent.diary.services.impl.InspectorServiceImpl;
-import fr.openent.diary.services.impl.VisaServiceImpl;
 import fr.wseduc.rs.ApiDoc;
 import fr.wseduc.rs.Get;
 
 import fr.wseduc.security.ActionType;
 import fr.wseduc.security.SecuredAction;
+import fr.wseduc.webutils.Either;
 import fr.wseduc.webutils.http.BaseController;
 
 import io.vertx.core.Future;
@@ -25,6 +26,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.http.HttpServerRequest;
 
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.response.DefaultResponseHandler;
@@ -73,22 +75,13 @@ public class NotebookController extends BaseController {
         String limit = params.get(Field.LIMIT);
         String offset = params.get(Field.OFFSET);
         UserUtils.getUserInfos(eb, request, user -> {
-            // Un inspecteur ne voit que les cahiers des enseignants pour lesquels il est habilité dans cet
-            // établissement (mêmes règles que le visa, cf. VisaServiceImpl.refusedTeacher).
-            if (user == null || !"PERSONNEL".equals(user.getType()) || structure_id == null) {
-                notebookService.get(structure_id, start_at, end_at, teacher_id, audience_id, isVisa, visaOrder, isPublished, page,
-                        limit, offset, DefaultResponseHandler.defaultResponseHandler(request));
-                return;
-            }
-            inspectorService.getInspectorTeachers(user.getUserId(), Collections.singletonList(structure_id), result -> {
-                if (result.isLeft()) {
-                    DefaultResponseHandler.defaultResponseHandler(request).handle(new fr.wseduc.webutils.Either.Left<>(result.left().getValue()));
+            NotebookAccess.resolve(inspectorService, user, structure_id, access -> {
+                if (access.isLeft()) {
+                    DefaultResponseHandler.defaultResponseHandler(request).handle(new Either.Left<>(access.left().getValue()));
                     return;
                 }
-                List<String> teachers = restrictTeachers(teacher_id,
-                        VisaServiceImpl.habilitationsByStructure(result.right().getValue()).get(structure_id));
-                notebookService.get(structure_id, start_at, end_at, teachers, audience_id, isVisa, visaOrder, isPublished, page,
-                        limit, offset, DefaultResponseHandler.defaultResponseHandler(request));
+                notebookService.get(structure_id, start_at, end_at, restrictTeachers(teacher_id, access.right().getValue()), audience_id,
+                        isVisa, visaOrder, isPublished, page, limit, offset, DefaultResponseHandler.defaultResponseHandler(request));
             });
         });
     }
@@ -96,7 +89,7 @@ public class NotebookController extends BaseController {
     /**
      * Enseignants à interroger pour un appelant donné.
      * Ex. : inspecteur habilité pour T1 et T2 → aucun filtre demandé : [T1, T2] ; [T2, T3] demandés : [T2] ;
-     * [T3] demandé : [AUCUN_ENSEIGNANT] (liste vide) ; pas inspecteur ({@code habilitated} null) : filtre inchangé.
+     * [T3] demandé : [AUCUN_ENSEIGNANT] (liste vide) ; accès non restreint ({@code habilitated} null) : filtre inchangé.
      */
     static List<String> restrictTeachers(List<String> requested, Set<String> habilitated) {
         if (habilitated == null) return requested;
@@ -128,7 +121,18 @@ public class NotebookController extends BaseController {
         Boolean isVisa = params.get(Field.VISA) != null ? Boolean.parseBoolean(params.get(Field.VISA)) : null;
         Boolean isPublished = params.get(Field.IS_PUBLISHED) != null ? Boolean.parseBoolean(params.get(Field.IS_PUBLISHED)) : null;
 
-        notebookService.getNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id, audience_id,
-                isVisa, isPublished, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> NotebookAccess.resolve(inspectorService, user, structure_id, access -> {
+            if (access.isLeft()) {
+                DefaultResponseHandler.arrayResponseHandler(request).handle(new Either.Left<>(access.left().getValue()));
+                return;
+            }
+            Set<String> teachers = access.right().getValue();
+            if (teachers != null && !teachers.contains(teacher_id)) {
+                renderJson(request, new JsonArray());
+                return;
+            }
+            notebookService.getNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id, audience_id,
+                    isVisa, isPublished, DefaultResponseHandler.arrayResponseHandler(request));
+        }));
     }
 }

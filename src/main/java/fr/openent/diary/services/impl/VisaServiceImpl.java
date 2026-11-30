@@ -1,6 +1,7 @@
 package fr.openent.diary.services.impl;
 
 import fr.openent.diary.Diary;
+import fr.openent.diary.security.NotebookAccess;
 import fr.openent.diary.services.ExportPDFService;
 import fr.openent.diary.services.InspectorService;
 import fr.openent.diary.services.VisaService;
@@ -25,8 +26,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +36,7 @@ public class VisaServiceImpl implements VisaService {
     private static final Logger log = LoggerFactory.getLogger(VisaServiceImpl.class);
     private final ExportPDFService exportPDFService;
     private final InspectorService inspectorService;
+    private static final String NOT_HABILITATED = "diary.visa.inspector.not.habilitated";
     private int indexAsync = 0;
 
     public VisaServiceImpl(Storage storage, EventBus eb, Vertx vertx, JsonObject config, InspectorService inspectorService) {
@@ -63,66 +63,86 @@ public class VisaServiceImpl implements VisaService {
 
     @Override
     public void createVisas(final HttpServerRequest request, JsonArray visas, UserInfos user, Handler<Either<String, JsonArray>> handler) {
-        // Seul un PERSONNEL peut être déclaré inspecteur : pour les autres profils, aucun contrôle ni requête.
-        if (!"PERSONNEL".equals(user.getType()) || visas == null || visas.isEmpty()) {
-            createVisasAs(request, visas, user, Collections.emptyMap(), handler);
+        if (visas == null || visas.isEmpty()) {
+            handler.handle(new Either.Right<>(new JsonArray()));
             return;
         }
         List<String> structureIds = new ArrayList<>();
         for (int i = 0; i < visas.size(); i++) {
             String structureId = visas.getJsonObject(i).getString("structure_id");
-            if (structureId != null && !structureIds.contains(structureId)) structureIds.add(structureId);
+            if (structureId == null) {
+                handler.handle(new Either.Left<>(NOT_HABILITATED));
+                return;
+            }
+            if (!structureIds.contains(structureId)) structureIds.add(structureId);
         }
-        inspectorService.getInspectorTeachers(user.getUserId(), structureIds, result -> {
-            if (result.isLeft()) {
-                handler.handle(new Either.Left<>(result.left().getValue()));
+        NotebookAccess.resolve(inspectorService, user, structureIds, access -> {
+            if (access.isLeft()) {
+                handler.handle(new Either.Left<>(access.left().getValue()));
                 return;
             }
-            Map<String, Set<String>> habilitations = habilitationsByStructure(result.right().getValue());
-            String refused = refusedTeacher(visas, habilitations);
+            Map<String, Set<String>> allowed = access.right().getValue();
+            String refused = refusedTeacher(visas, allowed);
             if (refused != null) {
-                log.warn("[Diary@VisaServiceImpl::createVisas] visa refusé : inspecteur " + user.getUserId()
+                log.warn("[Diary@VisaServiceImpl::createVisas] visa refusé : usager " + user.getUserId()
                         + " non habilité pour l'enseignant " + refused);
-                handler.handle(new Either.Left<>("diary.visa.inspector.not.habilitated"));
+                handler.handle(new Either.Left<>(NOT_HABILITATED));
                 return;
             }
-            createVisasAs(request, visas, user, habilitations, handler);
+            JsonArray params = new JsonArray();
+            String query = foreignContentQuery(visas, allowed, params);
+            if (query == null) {
+                createVisasAs(request, visas, user, allowed, handler);
+                return;
+            }
+            Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(foreign -> {
+                if (foreign.isLeft()) {
+                    handler.handle(new Either.Left<>(foreign.left().getValue()));
+                } else if (!foreign.right().getValue().isEmpty()) {
+                    log.warn("[Diary@VisaServiceImpl::createVisas] visa refusé : usager " + user.getUserId()
+                            + ", contenu étranger au cahier annoncé");
+                    handler.handle(new Either.Left<>(NOT_HABILITATED));
+                } else {
+                    createVisasAs(request, visas, user, allowed, handler);
+                }
+            }));
         });
     }
 
-    /**
-     * Habilitations regroupées par établissement : {@code structure_id → {teacher_id…}}.
-     * Ex. : lignes [{S, T1}, {S, T2}] → {S: [T1, T2]}.
-     */
-    public static Map<String, Set<String>> habilitationsByStructure(JsonArray rows) {
-        Map<String, Set<String>> map = new HashMap<>();
-        if (rows == null) return map;
-        for (int i = 0; i < rows.size(); i++) {
-            JsonObject row = rows.getJsonObject(i);
-            map.computeIfAbsent(row.getString("structure_id"), k -> new HashSet<>()).add(row.getString("teacher_id"));
-        }
-        return map;
-    }
-
-    /**
-     * Règle d'habilitation : dans un établissement où l'appelant est déclaré inspecteur (au moins une habilitation),
-     * il ne vise que les enseignants pour lesquels il est habilité. Ailleurs (chef d'établissement…), rien ne change.
-     * Ex. : habilité pour T1 au collège S, visa demandé sur T2 en S → renvoie T2 ; visa sur T2 au lycée L sans
-     * habilitation en L → null (autorisé, visa de chef d'établissement).
-     *
-     * @return l'identifiant du premier enseignant refusé, ou {@code null} si tous les visas sont autorisés
-     */
-    static String refusedTeacher(JsonArray visas, Map<String, Set<String>> habilitations) {
+    /** @return le premier enseignant refusé (chaîne vide s'il n'est pas précisé), ou {@code null} si tout est autorisé. */
+    static String refusedTeacher(JsonArray visas, Map<String, Set<String>> allowed) {
         for (int i = 0; i < visas.size(); i++) {
             JsonObject visa = visas.getJsonObject(i);
-            Set<String> teachers = habilitations.get(visa.getString("structure_id"));
-            if (teachers != null && !teachers.contains(visa.getString("teacher_id"))) return visa.getString("teacher_id");
+            Set<String> teachers = allowed.get(visa.getString("structure_id"));
+            String teacherId = visa.getString("teacher_id");
+            if (teachers != null && !teachers.contains(teacherId)) return teacherId == null ? "" : teacherId;
         }
         return null;
     }
 
+    /**
+     * Séances et devoirs visés qui n'appartiennent pas à l'établissement annoncé ni, pour un appelant restreint, à
+     * l'enseignant annoncé : ces deux identifiants viennent du client et ne prouvent rien par eux-mêmes.
+     */
+    static String foreignContentQuery(JsonArray visas, Map<String, Set<String>> allowed, JsonArray params) {
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < visas.size(); i++) {
+            JsonObject visa = visas.getJsonObject(i);
+            boolean restricted = allowed.get(visa.getString("structure_id")) != null;
+            for (String[] kind : new String[][]{{"sessionIds", "session"}, {"homeworkIds", "homework"}}) {
+                JsonArray ids = visa.getJsonArray(kind[0], new JsonArray());
+                if (ids.isEmpty()) continue;
+                parts.add("SELECT id FROM " + Diary.DIARY_SCHEMA + "." + kind[1] + " WHERE id IN " + Sql.listPrepared(ids)
+                        + " AND (structure_id <> ?" + (restricted ? " OR teacher_id <> ?" : "") + ")");
+                params.addAll(ids).add(visa.getString("structure_id"));
+                if (restricted) params.add(visa.getString("teacher_id"));
+            }
+        }
+        return parts.isEmpty() ? null : String.join(" UNION ALL ", parts) + " LIMIT 1";
+    }
+
     private void createVisasAs(final HttpServerRequest request, JsonArray visas, UserInfos user,
-                               Map<String, Set<String>> habilitations, Handler<Either<String, JsonArray>> handler) {
+                               Map<String, Set<String>> allowed, Handler<Either<String, JsonArray>> handler) {
         final JsonArray statements = new JsonArray();
         indexAsync = visas.size();
 
@@ -163,10 +183,11 @@ public class VisaServiceImpl implements VisaService {
                 });
             };
 
-            // Visa d'inspecteur si l'appelant est habilité pour cet enseignant dans cet établissement
-            // (déjà vérifié par createVisas), sinon visa de chef d'établissement.
-            Set<String> teachers = habilitations.get(visa.getString("structure_id"));
-            proceedWithOwnerType.accept(teachers != null && teachers.contains(visa.getString("teacher_id")));
+            // Visa d'inspecteur si un personnel agit au titre de ses habilitations (accès restreint, déjà vérifié par
+            // createVisas), sinon visa de chef d'établissement.
+            proceedWithOwnerType.accept("PERSONNEL".equals(user.getType())
+                    && allowed.get(visa.getString("structure_id")) != null
+                    && !user.getUserId().equals(visa.getString("teacher_id")));
         }
     }
 

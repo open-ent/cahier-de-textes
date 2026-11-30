@@ -102,21 +102,36 @@ public class VisaServiceImplTest {
         ctx.assertEquals(this.visaService.getPDFName(visa), "teacher_id_structure_idowner_id_created.pdf");
     }
 
-    // Règle d'habilitation des inspecteurs : un inspecteur ne vise, dans un établissement où il est déclaré,
-    // que les enseignants pour lesquels il est habilité ; ailleurs, rien ne change (visa de chef d'établissement).
     @Test
     public void testRefusedTeacher(TestContext ctx) {
-        java.util.Map<String, java.util.Set<String>> habilitations = VisaServiceImpl.habilitationsByStructure(new JsonArray()
-                .add(new JsonObject().put("structure_id", "S").put("teacher_id", "T1")));
-        JsonArray habilite = new JsonArray().add(new JsonObject().put("structure_id", "S").put("teacher_id", "T1"));
-        JsonArray nonHabilite = new JsonArray()
-                .add(new JsonObject().put("structure_id", "S").put("teacher_id", "T1"))
-                .add(new JsonObject().put("structure_id", "S").put("teacher_id", "T2"));
-        JsonArray autreEtablissement = new JsonArray().add(new JsonObject().put("structure_id", "L").put("teacher_id", "T2"));
+        java.util.Map<String, java.util.Set<String>> allowed = new java.util.HashMap<>();
+        allowed.put("S", Collections.singleton("T1"));
+        allowed.put("L", Collections.emptySet());
+        allowed.put("A", null);
+        ctx.assertNull(VisaServiceImpl.refusedTeacher(new JsonArray().add(visa("S", "T1")), allowed));
+        ctx.assertEquals("T2", VisaServiceImpl.refusedTeacher(new JsonArray().add(visa("S", "T1")).add(visa("S", "T2")), allowed));
+        ctx.assertEquals("T1", VisaServiceImpl.refusedTeacher(new JsonArray().add(visa("L", "T1")), allowed));
+        ctx.assertEquals("", VisaServiceImpl.refusedTeacher(new JsonArray().add(visa("L", null)), allowed));
+        ctx.assertNull(VisaServiceImpl.refusedTeacher(new JsonArray().add(visa("A", "T2")), allowed));
+    }
 
-        ctx.assertNull(VisaServiceImpl.refusedTeacher(habilite, habilitations));
-        ctx.assertEquals("T2", VisaServiceImpl.refusedTeacher(nonHabilite, habilitations));
-        ctx.assertNull(VisaServiceImpl.refusedTeacher(autreEtablissement, habilitations));
-        ctx.assertNull(VisaServiceImpl.refusedTeacher(nonHabilite, VisaServiceImpl.habilitationsByStructure(new JsonArray())));
+    @Test
+    public void testForeignContentQuery(TestContext ctx) {
+        java.util.Map<String, java.util.Set<String>> allowed = new java.util.HashMap<>();
+        allowed.put("S", Collections.singleton("T1"));
+        allowed.put("A", null);
+        JsonArray params = new JsonArray();
+        JsonArray visas = new JsonArray()
+                .add(visa("S", "T1").put("sessionIds", new JsonArray().add(1).add(2)))
+                .add(visa("A", "T2").put("homeworkIds", new JsonArray().add(3)));
+        ctx.assertEquals("SELECT id FROM diary.session WHERE id IN (?,?) AND (structure_id <> ? OR teacher_id <> ?)"
+                + " UNION ALL SELECT id FROM diary.homework WHERE id IN (?) AND (structure_id <> ?) LIMIT 1",
+                VisaServiceImpl.foreignContentQuery(visas, allowed, params));
+        ctx.assertEquals(new JsonArray().add(1).add(2).add("S").add("T1").add(3).add("A"), params);
+        ctx.assertNull(VisaServiceImpl.foreignContentQuery(new JsonArray().add(visa("S", "T1")), allowed, new JsonArray()));
+    }
+
+    private JsonObject visa(String structureId, String teacherId) {
+        return new JsonObject().put("structure_id", structureId).put("teacher_id", teacherId);
     }
 }
