@@ -58,9 +58,8 @@ public class DiaryController extends BaseController {
     public void view(final HttpServerRequest request) {
         // Choix de l'IHM (CCTP 51C — migration React), par ordre de priorité décroissante :
         //   1. `?ui=react|angular` — dérogation ponctuelle, NON mémorisée (vérification, support) ;
-        //   2. la préférence de l'usager (clé `diaryUi`), posée par les bandeaux de bascule ou par
-        //      les paramètres du compte dans le dashboard ;
-        //   3. la conf `frontend-ui` du module (variable FRONTEND_UI_DEFAULT), défaut angular.
+        //   2. la préférence « Nouvelle version » de l'usager (clé `diaryUi`, paramètres du compte) ;
+        //   3. la conf `frontend-ui` du module (variable DIARY_FRONTEND_UI), défaut react.
         // Ex. usager ayant choisi « Nouvelle version » : /diary → diary-react.html ; /diary?ui=angular → diary.html.
         final String uiParam = request.params().get("ui");
         final String forcedUi = ("react".equals(uiParam) || "angular".equals(uiParam)) ? uiParam : null;
@@ -103,7 +102,8 @@ public class DiaryController extends BaseController {
             final String raw = rows.getJsonObject(0).getString("preference");
             if (raw == null || raw.trim().isEmpty()) return platformUi();
             final String ui = new JsonObject(raw).getString("ui");
-            return ("react".equals(ui) || "angular".equals(ui)) ? ui : platformUi();
+            // Une préférence « angular » enregistrée avant la bascule ne retient plus personne sur l'ancienne interface.
+            return "react".equals(ui) ? ui : platformUi();
         } catch (Exception e) {
             // Préférence illisible ou graphe en échec : jamais d'erreur 500 pour un choix d'habillage.
             log.warn("[Diary@readUi] préférence " + UI_PREFERENCE + " illisible", e);
@@ -111,9 +111,9 @@ public class DiaryController extends BaseController {
         }
     }
 
-    /** IHM de la plateforme quand l'usager n'a rien choisi ; repli « angular », dont la parité est acquise. */
+    /** IHM de la plateforme : React, sauf conf explicite `frontend-ui: angular` (retour arrière). */
     private String platformUi() {
-        return "react".equals(this.config.getString("frontend-ui", "angular")) ? "react" : "angular";
+        return "angular".equals(this.config.getString("frontend-ui", "react")) ? "angular" : "react";
     }
 
     @Get("/children/list")
