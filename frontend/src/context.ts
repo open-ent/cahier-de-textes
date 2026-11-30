@@ -79,6 +79,15 @@ export function userStructures(ids: string[] | undefined, names: string[] | unde
 }
 
 /**
+ * Établissements proposés : rattachements, puis ceux où l'usager est habilité inspecteur, sans doublon (comme
+ * l'AngularJS, StructureService). Ex. rectorat + habilitation au collège A → [rectorat, collège A].
+ */
+export function withInspected(own: StructureRef[], inspected: StructureRef[] | undefined): StructureRef[] {
+  const ids = new Set(own.map((s) => s.id));
+  return [...own, ...(inspected ?? []).filter((s) => !ids.has(s.id))];
+}
+
+/**
  * Établissement affiché à l'ouverture, comme l'AngularJS (user.utils.ts) : le dernier choisi
  * (préférence `cdt.structure`) s'il fait toujours partie des établissements de l'usager, sinon le
  * premier. Ex. préférence « Lycée B » retirée du compte → « Collège A ».

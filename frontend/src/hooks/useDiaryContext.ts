@@ -1,9 +1,12 @@
 import { useEdificeClient, useHasWorkflow } from '@open-ent/react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { api } from '../api';
-import { initialStructureId, Profile, profileOf, StructureRef, userStructures, WORKFLOW, WorkflowKey } from '../context';
+import { initialStructureId, Profile, profileOf, StructureRef, userStructures, WORKFLOW, withInspected, WorkflowKey } from '../context';
+
+/** Hors du préfixe `diary`, que les écrans invalident après chaque écriture : la relecture pourrait précéder l'enregistrement. */
+const PREFERENCE_KEY = ['diary-context', 'structure-preference'];
 
 export interface DiaryContext {
   /** Session chargée et établissement initial résolu. */
@@ -51,30 +54,33 @@ export function useDiaryContext(): DiaryContext {
     searchNotebookArchiveTeachers: useHasWorkflow(WORKFLOW.searchNotebookArchiveTeachers),
   };
 
-  const structures = useMemo(() => userStructures(user?.structures, user?.structureNames), [user]);
-  const preferenceQuery = useQuery({ queryKey: ['diary', 'structure-preference'], queryFn: api.getStructurePreference, staleTime: Infinity, enabled: init });
+  const profile = profileOf(user?.type);
+  const queryClient = useQueryClient();
+  const preferenceQuery = useQuery({ queryKey: PREFERENCE_KEY, queryFn: api.getStructurePreference, staleTime: Infinity, enabled: init });
+  // Seul un personnel peut être habilité inspecteur.
+  const inspectedQuery = useQuery({ queryKey: ['diary-context', 'inspector-structures'], queryFn: api.getInspectorStructures, staleTime: Infinity, enabled: init && profile === 'personnel' });
   const savePreference = useMutation({ mutationFn: api.saveStructurePreference });
 
-  const [structureId, setStructureId] = useState('');
-  useEffect(() => {
-    if (structureId || !init || preferenceQuery.isLoading) return;
-    setStructureId(initialStructureId(structures, preferenceQuery.data?.id));
-  }, [structureId, init, preferenceQuery.isLoading, preferenceQuery.data, structures]);
+  const structures = useMemo(() => withInspected(userStructures(user?.structures, user?.structureNames), inspectedQuery.data), [user, inspectedQuery.data]);
+  const loading = preferenceQuery.isLoading || inspectedQuery.isLoading;
+  // L'établissement courant se déduit de la préférence en cache, commune à tous les écrans : un état propre à
+  // chaque composant laissait l'écran affiché sur l'ancien établissement après un changement.
+  const structureId = init && !loading ? initialStructureId(structures, preferenceQuery.data?.id) : '';
 
   const selectStructure = (id: string) => {
     const next = structures.find((s) => s.id === id);
     if (!next) return;
-    setStructureId(id);
+    queryClient.setQueryData(PREFERENCE_KEY, next);
     savePreference.mutate(next);
   };
 
   return {
-    ready: init && !preferenceQuery.isLoading && (structureId !== '' || structures.length === 0),
+    ready: init && !loading && (structureId !== '' || structures.length === 0),
     userId: user?.userId ?? '',
     userName: user?.username ?? '',
     firstName: user?.firstName ?? '',
     lastName: user?.lastName ?? '',
-    profile: profileOf(user?.type),
+    profile,
     has: (k) => rights[k] === true,
     structures,
     structure: structures.find((s) => s.id === structureId),

@@ -1,4 +1,4 @@
-import { RouteObject, createHashRouter, useLocation, useParams } from 'react-router-dom';
+import { Navigate, RouteObject, createHashRouter, useLocation, useParams } from 'react-router-dom';
 
 import { Home } from './screens/Home';
 import { List } from './screens/List';
@@ -24,6 +24,12 @@ function Keyed({ children }: { children: (key: string) => JSX.Element }) {
   return children(`${id ?? ''}${search}`);
 }
 
+/** Ancienne adresse d'une séance ou d'un devoir. Ex. `/session/view/7` → `/seance/7`. */
+function ToId({ base }: { base: string }) {
+  const { id } = useParams();
+  return <Navigate to={`${base}/${id}`} replace />;
+}
+
 export const routes: RouteObject[] = [
   {
     path: '/',
@@ -39,6 +45,17 @@ export const routes: RouteObject[] = [
       { path: 'archives', element: <Archives /> },
       { path: 'progressions', element: <Progressions /> },
       { path: 'progressions/consultation', element: <ProgressionsConsult /> },
+      // Adresses de l'interface AngularJS, encore présentes dans des favoris et des liens.
+      { path: 'administrator/global', element: <Navigate to="/cahiers" replace /> },
+      { path: 'list', element: <Navigate to="/liste" replace /> },
+      { path: 'view', element: <Navigate to="/" replace /> },
+      { path: 'progressions/view', element: <Navigate to="/progressions" replace /> },
+      { path: 'progressions/consult', element: <Navigate to="/progressions/consultation" replace /> },
+      { path: 'archives/notebooks/view', element: <Navigate to="/archives" replace /> },
+      ...['view', 'update', 'propose'].map((verb) => ({ path: `session/${verb}/:id`, element: <ToId base="/seance" /> })),
+      ...['view', 'update'].map((verb) => ({ path: `homework/${verb}/:id`, element: <ToId base="/devoir" /> })),
+      { path: 'session/create', element: <Navigate to="/seance/nouvelle" replace /> },
+      { path: 'homework/create', element: <Navigate to="/devoir/nouveau" replace /> },
       { path: 'progression/:id', element: <Keyed>{(k) => <ProgressionForm key={k} />}</Keyed> },
     ],
   },

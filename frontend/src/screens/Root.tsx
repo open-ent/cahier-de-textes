@@ -103,7 +103,7 @@ export function Root() {
                 {t('diary.no.rights', { defaultValue: "Vous n'avez pas accès aux devoirs ni aux séances du cahier de textes." })}
               </Alert>
             ) : (
-              <Outlet context={setFormTitle satisfies SetScreenTitle} />
+              <Outlet key={ctx.structure?.id} context={setFormTitle satisfies SetScreenTitle} />
             )}
           </div>
         </div>

@@ -105,6 +105,14 @@ export const getStructurePreference = async (): Promise<{ id?: string; name?: st
   }
 };
 
+/** Établissements où l'usager connecté est habilité inspecteur ; vide en cas d'échec (les rattachements restent). */
+export const getInspectorStructures = async (): Promise<Array<{ id: string; name: string }>> => {
+  const res = await fetch('/diary/inspector/structures', base);
+  if (!res.ok) return [];
+  const body = await res.json().catch(() => []);
+  return Array.isArray(body) ? body : [];
+};
+
 export const saveStructurePreference = async (structure: { id: string; name: string }): Promise<void> => {
   await fetch('/userbook/preference/cdt.structure', { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify(structure) });
 };
@@ -681,6 +689,7 @@ export const api = {
   saveCalendarOptions,
   publishHomework,
   getStructurePreference,
+  getInspectorStructures,
   saveStructurePreference,
   getSessionTypes,
   getSchoolYear,

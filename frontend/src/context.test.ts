@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canWrite, initialStructureId, isStudentOrRelative, navTabs, profileOf, userStructures, WorkflowKey } from './context';
+import { canWrite, initialStructureId, isStudentOrRelative, navTabs, profileOf, userStructures, withInspected, WorkflowKey } from './context';
 
 describe('contexte du cahier de textes', () => {
   it('profils d\'après le type de session', () => {
@@ -14,6 +14,11 @@ describe('contexte du cahier de textes', () => {
     expect(initialStructureId(s, 'b')).toBe('b');
     expect(initialStructureId(s, 'z')).toBe('a');
     expect(initialStructureId([], undefined)).toBe('');
+  });
+  it('établissements habilités ajoutés aux rattachements, sans doublon', () => {
+    const own = userStructures(['r', 'a'], ['Rectorat', 'Collège A']);
+    expect(withInspected(own, [{ id: 'a', name: 'Collège A' }, { id: 'b', name: 'Lycée B' }]).map((s) => s.id)).toEqual(['r', 'a', 'b']);
+    expect(withInspected(own, undefined)).toEqual(own);
   });
   it('onglets selon les droits : progressions pour l\'enseignant qui gère les séances', () => {
     const has = (granted: WorkflowKey[]) => (k: WorkflowKey) => granted.includes(k);
