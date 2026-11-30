@@ -124,7 +124,7 @@ public class ProgessionServiceImpl extends SqlCrudService implements Progression
     public void updateProgressionFolder(JsonObject progression, String folderId, UserInfos user, Handler<Either<String, JsonObject>> handler) {
         String query = " UPDATE " + Diary.DIARY_SCHEMA + ".progression_folder " +
                 " SET parent_id = ?, title = ? " +
-                " WHERE teacher_id = ? AND id = ? ";
+                " WHERE teacher_id = ? AND id = ? RETURNING id";
 
         JsonArray params = new JsonArray();
         Integer parentId = progression.getInteger("parent_id");

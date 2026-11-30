@@ -47,6 +47,11 @@ public class SessionRead implements ResourcesProvider {
             handler.handle(true);
             return;
         }
+        // Les progressions d'un enseignant sont son outil de travail : ni élève ni parent.
+        if (WorkflowUtils.isStudentOrRelative(user)) {
+            handler.handle(false);
+            return;
+        }
 
         String query = "MATCH (owner:User {id:$ownerId})-[:IN]->(:ProfileGroup)-[:DEPENDS]->(s:Structure) " +
                 "RETURN collect(DISTINCT s.id) as structureIds";

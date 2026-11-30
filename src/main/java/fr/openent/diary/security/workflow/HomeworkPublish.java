@@ -1,5 +1,6 @@
 package fr.openent.diary.security.workflow;
 
+import fr.openent.diary.security.OwnContent;
 import fr.openent.diary.security.WorkflowUtils;
 import fr.wseduc.webutils.http.Binding;
 import io.vertx.core.Handler;
@@ -12,7 +13,7 @@ public class HomeworkPublish implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest resourceRequest, Binding binding, UserInfos user,
                           Handler<Boolean> handler) {
-        handler.handle(user.isADMC() || WorkflowUtils.hasRight(user, WorkflowUtils.HOMEWORK_PUBLISH));
+        OwnContent.checkPublish(resourceRequest, user, WorkflowUtils.HOMEWORK_PUBLISH, "homework", handler);
     }
 
 }

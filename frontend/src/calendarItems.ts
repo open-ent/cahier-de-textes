@@ -53,6 +53,8 @@ export interface CalendarHomework {
   exceptional_label?: string;
   audience_id?: string;
   description?: string;
+  /** Enseignant du devoir : le seul à pouvoir le publier. */
+  teacher_id?: string;
 }
 
 export interface CalendarItem {

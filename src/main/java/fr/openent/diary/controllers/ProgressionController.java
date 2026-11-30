@@ -1,5 +1,9 @@
 package fr.openent.diary.controllers;
 
+import fr.openent.diary.security.OwnContent;
+import org.entcore.common.user.UserInfos;
+import java.util.Collections;
+import java.util.List;
 import fr.openent.diary.core.constants.Actions;
 import fr.openent.diary.security.workflow.SessionManage;
 import fr.openent.diary.security.workflow.SessionRead;
@@ -32,6 +36,14 @@ public class ProgressionController extends ControllerHelper {
         this.progressionService = diary;
     }
 
+    /** Exécute l'action si toutes ces lignes sont à l'usager, sinon refuse. */
+    private void ifOwned(HttpServerRequest request, UserInfos user, String table, String ownerColumn, List<Long> ids, Runnable action) {
+        OwnContent.owns(user, table, ownerColumn, ids, owned -> {
+            if (owned) action.run();
+            else unauthorized(request);
+        });
+    }
+
     @Get("/progressions/:ownerId")
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(SessionRead.class)
@@ -49,8 +61,15 @@ public class ProgressionController extends ControllerHelper {
 
         String progressionId = request.getParam("progressionId");
 
-        progressionService.getProgression(progressionId, DefaultResponseHandler.arrayResponseHandler(request));
-
+        UserUtils.getUserInfos(eb, request, user -> {
+            Long id = OwnContent.parse(progressionId);
+            Handler<Boolean> answer = owned -> {
+                if (owned) progressionService.getProgression(progressionId, DefaultResponseHandler.arrayResponseHandler(request));
+                else unauthorized(request);
+            };
+            if (id != null && user.isADMC()) answer.handle(true);
+            else OwnContent.owns(user, "progression_session", "owner_id", Collections.singletonList(id), answer);
+        });
     }
 
     @Delete("/progressions")
@@ -58,10 +77,9 @@ public class ProgressionController extends ControllerHelper {
     @Trace(value = Actions.DELETE_PROGRESSION)
     @ResourceFilter(SessionManage.class)
     public void deleteProgression(final HttpServerRequest request) {
-        request.bodyHandler(body -> {
-            JsonObject jsonBody = new JsonObject(body);
-            progressionService.deleteProgressions(jsonBody, DefaultResponseHandler.arrayResponseHandler(request));
-        });
+        RequestUtils.bodyToJson(request, body -> UserUtils.getUserInfos(eb, request, user ->
+                ifOwned(request, user, "progression_session", "owner_id", OwnContent.ids(body.getJsonArray("session_ids")), () ->
+                        progressionService.deleteProgressions(body.put("owner_id", user.getUserId()), DefaultResponseHandler.arrayResponseHandler(request)))));
     }
 
     @Delete("/progression/folders")
@@ -69,10 +87,9 @@ public class ProgressionController extends ControllerHelper {
     @Trace(value = Actions.DELETE_PROGRESSION_FOLDER)
     @ResourceFilter(SessionManage.class)
     public void deleteProgressionFolders(final HttpServerRequest request) {
-        request.bodyHandler(body -> {
-            JsonObject jsonBody = new JsonObject(body);
-            progressionService.deleteProgressionFolders(jsonBody, DefaultResponseHandler.arrayResponseHandler(request));
-        });
+        RequestUtils.bodyToJson(request, body -> UserUtils.getUserInfos(eb, request, user ->
+                ifOwned(request, user, "progression_folder", "teacher_id", OwnContent.ids(body.getJsonArray("folder_ids")), () ->
+                        progressionService.deleteProgressionFolders(body.put("owner_id", user.getUserId()), DefaultResponseHandler.arrayResponseHandler(request)))));
     }
 
 
@@ -84,12 +101,15 @@ public class ProgressionController extends ControllerHelper {
 
         UserUtils.getUserInfos(eb, request, user -> RequestUtils.bodyToJson(request, pathPrefix + "progression_session", new Handler<JsonObject>() {
             @Override
-            public void handle(JsonObject progression) {
-                if (progression.containsKey("progression_homeworks") && !progression.getJsonArray("progression_homeworks").isEmpty()) {
-                    progressionService.createFullProgression(progression, defaultResponseHandler(request));
-                } else {
-                    progressionService.createSessionProgression(progression, DefaultResponseHandler.arrayResponseHandler(request));
-                }
+            public void handle(JsonObject received) {
+                JsonObject progression = OwnContent.attributedTo(user, received);
+                ifOwned(request, user, "progression_folder", "teacher_id", OwnContent.folder(progression, "progression_folder_id"), () -> {
+                    if (progression.containsKey("progression_homeworks") && !progression.getJsonArray("progression_homeworks").isEmpty()) {
+                        progressionService.createFullProgression(progression, defaultResponseHandler(request));
+                    } else {
+                        progressionService.createSessionProgression(progression, DefaultResponseHandler.arrayResponseHandler(request));
+                    }
+                });
             }
 
         }));
@@ -103,7 +123,8 @@ public class ProgressionController extends ControllerHelper {
     public void createProgressionFolder(final HttpServerRequest request) {
         UserUtils.getUserInfos(eb, request, user -> RequestUtils.bodyToJson(request, json -> {
             Handler<Either<String, JsonObject>> handler = defaultResponseHandler(request);
-            progressionService.createFolder(request, json, user, handler);
+            ifOwned(request, user, "progression_folder", "teacher_id", OwnContent.folder(json, "parent_id"), () ->
+                    progressionService.createFolder(request, json, user, handler));
         }));
     }
 
@@ -114,7 +135,9 @@ public class ProgressionController extends ControllerHelper {
     public void updateProgressionFolder(final HttpServerRequest request) {
         String progressionId = request.getParam("progressionId");
         UserUtils.getUserInfos(eb, request, user -> RequestUtils.bodyToJson(request, json -> {
-            progressionService.updateProgressionFolder(json, progressionId, user, DefaultResponseHandler.defaultResponseHandler(request));
+            // Le service ne modifie qu'un dossier de l'usager ; reste à vérifier celui où il le range.
+            ifOwned(request, user, "progression_folder", "teacher_id", OwnContent.folder(json, "parent_id"), () ->
+                    progressionService.updateProgressionFolder(json, progressionId, user, DefaultResponseHandler.defaultResponseHandler(request)));
         }));
 
     }
@@ -128,7 +151,17 @@ public class ProgressionController extends ControllerHelper {
 
         String progressionHomeworkId = request.getParam("progressionHomeworkId");
 
-        progressionService.deleteHomeworkProgression(progressionHomeworkId, DefaultResponseHandler.arrayResponseHandler(request));
+        UserUtils.getUserInfos(eb, request, user -> {
+            Long id = OwnContent.parse(progressionHomeworkId);
+            if (id == null) {
+                unauthorized(request);
+                return;
+            }
+            OwnContent.ownsHomework(user, id, owned -> {
+                if (owned) progressionService.deleteHomeworkProgression(progressionHomeworkId, DefaultResponseHandler.arrayResponseHandler(request));
+                else unauthorized(request);
+            });
+        });
     }
 
 
@@ -142,7 +175,14 @@ public class ProgressionController extends ControllerHelper {
         UserUtils.getUserInfos(eb, request, user -> RequestUtils.bodyToJson(request, pathPrefix + "progression_session", new Handler<JsonObject>() {
             @Override
             public void handle(JsonObject progression) {
-                progressionService.updateProgressions(progression, folderId, DefaultResponseHandler.defaultResponseHandler(request));
+                OwnContent.attributedTo(user, progression);
+                Long id = OwnContent.parse(folderId);
+                ifOwned(request, user, "progression_session", "owner_id", Collections.singletonList(id), () ->
+                        ifOwned(request, user, "progression_folder", "teacher_id", OwnContent.folder(progression, "progression_folder_id"), () ->
+                                OwnContent.homeworksOf(id, OwnContent.homeworkIds(progression), owned -> {
+                                    if (owned) progressionService.updateProgressions(progression, folderId, DefaultResponseHandler.defaultResponseHandler(request));
+                                    else unauthorized(request);
+                                })));
             }
 
         }));
@@ -160,7 +200,11 @@ public class ProgressionController extends ControllerHelper {
         UserUtils.getUserInfos(eb, request, user -> RequestUtils.bodyToJson(request, pathPrefix + "progression_session", new Handler<JsonObject>() {
             @Override
             public void handle(JsonObject progression) {
-                progressionService.progressionToSession(progression, idProgression, idSession, DefaultResponseHandler.defaultResponseHandler(request));
+                // Le filtre SessionManage ne connaît pas :idSession : la séance et la progression sont vérifiées ici.
+                OwnContent.attributedTo(user, progression);
+                ifOwned(request, user, "progression_session", "owner_id", Collections.singletonList(OwnContent.parse(idProgression)), () ->
+                        ifOwned(request, user, "session", "teacher_id", Collections.singletonList(OwnContent.parse(idSession)), () ->
+                                progressionService.progressionToSession(progression, idProgression, idSession, DefaultResponseHandler.defaultResponseHandler(request))));
             }
 
         }));

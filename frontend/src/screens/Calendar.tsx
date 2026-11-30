@@ -419,7 +419,8 @@ export function Calendar() {
           </Modal.Body>
           <Modal.Footer>
             <Button type="button" color="tertiary" variant="ghost" onClick={() => setSelectedHomework(null)}>{t('diary.close', { defaultValue: 'Fermer' })}</Button>
-            {!selectedHomework.is_published && ctx.has('publishHomework') && (
+            {/* Le serveur n'accepte la publication que de l'enseignant du devoir. */}
+            {!selectedHomework.is_published && ctx.has('publishHomework') && selectedHomework.teacher_id === ctx.userId && (
               <Button type="button" color="primary" variant="filled" isLoading={publishHomework.isPending} onClick={() => publishHomework.mutate(selectedHomework.id)}>
                 {t('diary.publish', { defaultValue: 'Publier' })}
               </Button>
