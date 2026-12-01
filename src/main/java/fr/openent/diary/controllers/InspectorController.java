@@ -35,8 +35,22 @@ public class InspectorController extends ControllerHelper {
                     unauthorized(request);
                     return;
                 }
-                inspectorService.createInspectorHabilitation(habilitation,
-                        DefaultResponseHandler.arrayResponseHandler(request));
+                // Seul un compte porteur de la fonction d'inspection peut être habilité : sans ce contrôle, un
+                // identifiant quelconque (ex. un élève) serait accepté par l'API alors que l'écran ne le propose pas.
+                String inspectorQuery = "MATCH (u:User {id: $inspectorId})-[:IN]->(g:FunctionGroup)-[:DEPENDS]->" +
+                        "(s:Structure {id: $structureId}) WHERE g.externalId ENDS WITH '-ADMIN_INSPECTION' " +
+                        "RETURN count(g) AS n";
+                Neo4j.getInstance().execute(inspectorQuery, new JsonObject()
+                                .put("inspectorId", habilitation.getString("inspectorId"))
+                                .put("structureId", habilitation.getString("structureId")),
+                        Neo4jResult.validUniqueResultHandler(result -> {
+                            if (result.isRight() && result.right().getValue().getInteger("n", 0) > 0) {
+                                inspectorService.createInspectorHabilitation(habilitation,
+                                        DefaultResponseHandler.arrayResponseHandler(request));
+                            } else {
+                                badRequest(request, "inspector.not.in.structure");
+                            }
+                        }));
             });
         }));
     }
