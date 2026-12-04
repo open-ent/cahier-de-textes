@@ -601,7 +601,7 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
 
     @Override
     public void createHomeworkType(JsonObject homeworkType, Handler<Either<String, JsonObject>> handler) {
-        String maxQuery = "Select MAX(rank) as max, nextval('" + Diary.DIARY_SCHEMA + ".homework_type_id_seq') as id from " + Diary.DIARY_SCHEMA + ".homework_type "
+        String maxQuery = "Select COALESCE(MAX(rank), 0) as max, nextval('" + Diary.DIARY_SCHEMA + ".homework_type_id_seq') as id from " + Diary.DIARY_SCHEMA + ".homework_type "
                 + "where structure_id = ?";
         JsonArray params = new JsonArray(Collections.singletonList(homeworkType.getString("structure_id")));
         sql.prepared(maxQuery, params, SqlResult.validUniqueResultHandler(new Handler<Either<String, JsonObject>>() {
