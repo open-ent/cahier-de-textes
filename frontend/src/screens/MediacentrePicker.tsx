@@ -18,7 +18,7 @@ interface Props {
  * Ex. « robert » → « Le Robert junior » → Ajouter → la ressource apparaît dans le formulaire.
  */
 export function MediacentrePicker({ attached, onAdd, onClose }: Props) {
-  const { t } = useTranslation(['edt', 'common']);
+  const { t } = useTranslation(['diary', 'common']);
   const [query, setQuery] = useState('');
   const search = useMutation({ mutationFn: async (q: string) => parseMediacentreFrames(await api.searchMediacentre(q)) });
 

@@ -106,12 +106,19 @@ export function SessionForm() {
   const types = typesQuery.data ?? [];
   const rbs = rbsQuery.data ?? [];
 
+  // Contenu initial de l'éditeur, figé à chaque chargement (séance, cours, progression). Le repasser à
+  // chaque frappe ferait refaire setContent à l'éditeur du socle : l'espace final et le curseur se perdaient.
+  const [editorSeed, setEditorSeed] = useState({ v: 0, html: '' });
+  const seedEditor = (html: string) => setEditorSeed((s) => ({ v: s.v + 1, html }));
+
   // Chargement du brouillon : séance existante, cours de l'emploi du temps, ou formulaire vide.
   useEffect(() => {
     if (loaded) return;
     if (sessionId) {
       if (sessionQuery.data) {
-        setDraft(draftFromSession(sessionQuery.data));
+        const loadedDraft = draftFromSession(sessionQuery.data);
+        setDraft(loadedDraft);
+        seedEditor(loadedDraft.description);
         setHomeworks((sessionQuery.data.from_homeworks ?? []).map((h) => draftFromHomework(h as never)));
         setLoaded(true);
       }
@@ -119,7 +126,9 @@ export function SessionForm() {
       if (courseQuery.data && classes.length) {
         const c = courseQuery.data;
         const audience = classes.find((k) => k.name === [...(c.classes ?? []), ...(c.groups ?? [])][0]);
-        setDraft(draftFromCourse({ ...c, rbsResourceIds: (c as { rbsResourceIds?: number[] }).rbsResourceIds }, audience?.id ?? ''));
+        const courseDraft = draftFromCourse({ ...c, rbsResourceIds: (c as { rbsResourceIds?: number[] }).rbsResourceIds }, audience?.id ?? '');
+        setDraft(courseDraft);
+        seedEditor(courseDraft.description);
         setLoaded(true);
       }
     } else if (!courseParam) {
@@ -141,7 +150,9 @@ export function SessionForm() {
       setNotice({ ok: false, text: t('diary.progression.apply.missing', { defaultValue: "Cette progression n'existe plus." }) });
       return;
     }
-    setDraft((d) => ({ ...d, ...sessionFieldsFrom(p) }));
+    const fields = sessionFieldsFrom(p);
+    setDraft((d) => ({ ...d, ...fields }));
+    if (typeof fields.description === 'string') seedEditor(fields.description);
     setHomeworks((h) => [...h, ...homeworksFrom(p, { typeId: String(homeworkTypesQuery.data?.[0]?.id ?? ''), sessionDate: draft.date, existing: h })]);
     setNotice({ ok: true, text: t('diary.progression.applied', { defaultValue: 'Progression « [[title]] » appliquée : vérifiez le contenu puis enregistrez.', title: p.title }) });
   }, [progressionParam, loaded, progressionFolders.data, homeworkTypesQuery.data, draft.date, t]);
@@ -387,8 +398,8 @@ export function SessionForm() {
           <div className="mb-12">
             <div className="form-label">{t('diary.description', { defaultValue: 'Contenu' })}</div>
             <Editor
-              key={sessionId ?? 'new'}
-              content={editorContent(draft.description)}
+              key={`${sessionId ?? 'new'}-${editorSeed.v}`}
+              content={editorContent(editorSeed.html)}
               mode={editable ? 'edit' : 'read'}
               focus={false}
               variant={editable ? 'outline' : 'ghost'}
