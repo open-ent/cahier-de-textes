@@ -38,6 +38,13 @@ describe('cahiers de textes', () => {
   it('requête du contenu : enseignant, matière, classe', () => {
     const q = new URLSearchParams(contentQuery(nb, filters));
     expect([q.get('teacher_id'), q.get('subject_id'), q.get('audience_id')]).toEqual(['t1', 'sub1', 'a1']);
+    expect(q.has('exceptional_label')).toBe(false);
+  });
+  it('contenu d\'un cahier à matière libre : le libellé fait partie de la clé', () => {
+    const free: Notebook = { ...nb, subject: { id: '', name: null }, exceptional_label: 'Arts plastiques' };
+    const q = new URLSearchParams(contentQuery(free, filters));
+    expect([q.get('subject_id'), q.get('exceptional_label')]).toEqual(['', 'Arts plastiques']);
+    expect(new URLSearchParams(contentQuery({ ...free, exceptional_label: '' }, filters)).get('exceptional_label')).toBe('');
   });
   it('visas d\'un cahier : découpe de la chaîne SQL', () => {
     const v = parseVisas('18/09/2026 10:00~~UPRETI001 Lilit~~headmaster§§19/09/2026 08:00~~INSP Paul~~inspector');

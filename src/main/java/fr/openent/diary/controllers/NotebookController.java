@@ -116,6 +116,7 @@ public class NotebookController extends BaseController {
         String end_at = params.get(Field.END_AT);
 
         String subject_id = params.get(Field.SUBJECT_ID);
+        String exceptional_label = params.get(Field.EXCEPTIONAL_LABEL);
         String teacher_id = params.get(Field.TEACHER_ID);
         String audience_id = params.get(Field.AUDIENCE_ID);
         Boolean isVisa = params.get(Field.VISA) != null ? Boolean.parseBoolean(params.get(Field.VISA)) : null;
@@ -131,7 +132,7 @@ public class NotebookController extends BaseController {
                 renderJson(request, new JsonArray());
                 return;
             }
-            notebookService.getNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id, audience_id,
+            notebookService.getNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id, audience_id,
                     isVisa, isPublished, DefaultResponseHandler.arrayResponseHandler(request));
         }));
     }

@@ -31,6 +31,11 @@ import static fr.openent.diary.core.enums.DiaryType.SESSION;
 
 public class DefaultNotebookService extends DBService implements NotebookService {
     private static final Logger log = LoggerFactory.getLogger(DefaultNotebookService.class);
+    /** Matière libre : pas de matière du référentiel (subject_id nul, vide ou « exceptional »). */
+    static final String FREE_SUBJECT_CONDITION = "coalesce(notebook.subject_id, '') IN ('', 'exceptional')";
+    /** Libellé d'une matière libre (vide s'il manque), NULL pour une matière du référentiel. */
+    static final String FREE_SUBJECT_LABEL_KEY = "CASE WHEN " + FREE_SUBJECT_CONDITION +
+            " THEN coalesce(notebook.exceptional_label, '') END";
     private final SubjectService subjectService;
     private final GroupService groupService;
     private final UserService userService;
@@ -256,9 +261,14 @@ public class DefaultNotebookService extends DBService implements NotebookService
     }
 
     private String getSelectNotebookContentQuery(Boolean isVisa) {
+        // Un cahier = (matière, enseignant, classe) ; pour une matière libre (subject_id vide ou « exceptional »),
+        // le libellé libre fait partie de la clé : « Français » et « Arts plastiques » sont deux cahiers distincts.
+        // Les identifiants des cahiers à matière réelle restent inchangés ('$' || NULL = NULL, ignoré par concat).
+        // Le décompte porte sur (type, id) : une séance et un devoir de même id ne comptent pas pour un.
         return "SELECT concat(notebook.subject_id, '$', " +
-                "notebook.teacher_id, '$', notebook.audience_id) as notebook_id, notebook.subject_id, " +
-                "notebook.teacher_id, notebook.audience_id, notebook.exceptional_label, count(distinct notebook.id) as sessions, MAX(notebook.modified) as modified, " +
+                "notebook.teacher_id, '$', notebook.audience_id, '$' || " + FREE_SUBJECT_LABEL_KEY + ") as notebook_id, notebook.subject_id, " +
+                "notebook.teacher_id, notebook.audience_id, " + FREE_SUBJECT_LABEL_KEY + " as exceptional_label, " +
+                "count(distinct (notebook.type, notebook.id)) as sessions, MAX(notebook.modified) as modified, " +
                 ((isVisa == null || isVisa) ? "MAX(visa.created)" : "null") + " as visa, " +
                 // Tous les viseurs (date~~nom~~type, séparés par §§), en texte via string_agg (agrégat simple, sûr).
                 // On inclut l'heure (HH24:MI) dans la clé : deux visas le même jour par le même viseur
@@ -316,7 +326,7 @@ public class DefaultNotebookService extends DBService implements NotebookService
         if (isPublished != null) {
             query += "AND notebook.is_published IS " + isPublished + " ";
         }
-        query += "GROUP BY notebook.subject_id, notebook.teacher_id, notebook.audience_id, notebook.exceptional_label ";
+        query += "GROUP BY notebook.subject_id, notebook.teacher_id, notebook.audience_id, " + FREE_SUBJECT_LABEL_KEY + " ";
 
         return query;
     }
@@ -402,7 +412,7 @@ public class DefaultNotebookService extends DBService implements NotebookService
     private Future<List<Notebook>> getNotebookHomeworksSessions(String structureId, String date,
                                                                 Notebook notebook, Promise<List<Notebook>> promise) {
         getNotebookHomeworksSessions(structureId, null, date, notebook.getSubject().getId(),
-                notebook.getTeacher().getId(), notebook.getAudience().getId(), null, null, notebookSessionsResult -> {
+                notebook.getExceptionalLabel(), notebook.getTeacher().getId(), notebook.getAudience().getId(), null, null, notebookSessionsResult -> {
                     if (notebookSessionsResult.isLeft()) {
                         promise.handle(Future.failedFuture(notebookSessionsResult.left().getValue()));
                         return;
@@ -550,9 +560,9 @@ public class DefaultNotebookService extends DBService implements NotebookService
 
     @Override
     public void getNotebookHomeworksSessions(String structure_id, String start_at, String end_at, String subject_id,
-                                             String teacher_id, String audience_id, Boolean isVisa, Boolean isPublished,
-                                             Handler<Either<String, JsonArray>> handler) {
-        fetchNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id, audience_id, isVisa,
+                                             String exceptional_label, String teacher_id, String audience_id, Boolean isVisa,
+                                             Boolean isPublished, Handler<Either<String, JsonArray>> handler) {
+        fetchNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id, audience_id, isVisa,
                 isPublished, event -> {
                     if (event.failed()) {
                         handler.handle(new Either.Left<>(event.cause().getMessage()));
@@ -599,12 +609,13 @@ public class DefaultNotebookService extends DBService implements NotebookService
                 });
     }
 
-    private void fetchNotebookHomeworksSessions(String structure_id, String start_at, String end_at, String subject_id, String teacher_id,
+    private void fetchNotebookHomeworksSessions(String structure_id, String start_at, String end_at, String subject_id,
+                                                String exceptional_label, String teacher_id,
                                                 String audience_id, Boolean isVisa, Boolean isPublished, Handler<AsyncResult<List<Notebook>>> handler) {
         Promise<List<Notebook>> notebookHomeworksSessionsPromise = Promise.promise();
         Promise<List<DiaryTypeModel>> diaryTypePromise = Promise.promise();
 
-        getNotebookHomeworksSessionsRequest(structure_id, start_at, end_at, subject_id, teacher_id, audience_id,
+        getNotebookHomeworksSessionsRequest(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id, audience_id,
                 isVisa, isPublished, notebookHomeworksSessionsPromise);
         fetchDiaryType(structure_id, diaryTypePromise);
 
@@ -636,7 +647,7 @@ public class DefaultNotebookService extends DBService implements NotebookService
     }
 
     private void getNotebookHomeworksSessionsRequest(String structure_id, String start_at, String end_at, String subject_id,
-                                                     String teacher_id, String audience_id, Boolean isVisa, Boolean isPublished,
+                                                     String exceptional_label, String teacher_id, String audience_id, Boolean isVisa, Boolean isPublished,
                                                      Handler<AsyncResult<List<Notebook>>> handler) {
         JsonArray params = new JsonArray();
 
@@ -649,13 +660,13 @@ public class DefaultNotebookService extends DBService implements NotebookService
             query += "LEFT JOIN " + getSubQueryJoin(SESSION) + "  ON (notebook.type = '" + SESSION.toString() + "'" +
                     " AND notebook.id = session_visa.session_id)" +
                     " LEFT JOIN diary.visa ON (session_visa.visa_id = visa.id)";
-            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id,
+            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id,
                     audience_id, isVisa, SESSION.toString(), isPublished, params);
             query += " UNION " + getHomeworksSessionsSelectQuery(isVisa) +
                     " LEFT JOIN " + getSubQueryJoin(HOMEWORK) + " ON (notebook.type = '" + HOMEWORK.toString() + "'" +
                     " AND notebook.id = homework_visa.homework_id)" +
                     " LEFT JOIN diary.visa ON (homework_visa.visa_id = visa.id)";
-            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id,
+            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id,
                     audience_id, isVisa, HOMEWORK.toString(), isPublished, params);
 
             query += getHomeworksSessionsSelectResultQuery();
@@ -666,13 +677,13 @@ public class DefaultNotebookService extends DBService implements NotebookService
             query += "INNER JOIN " + getSubQueryJoin(SESSION) + " ON (notebook.type = '" + SESSION.toString() + "'" +
                     " AND notebook.id = session_visa.session_id)" +
                     " INNER JOIN diary.visa ON (session_visa.visa_id = visa.id)";
-            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id,
+            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id,
                     audience_id, isVisa, SESSION.toString(), isPublished, params);
             query += " UNION " + getHomeworksSessionsSelectQuery(isVisa) +
                     " INNER JOIN " + getSubQueryJoin(HOMEWORK) + " ON (notebook.type = '" + HOMEWORK.toString() + "'" +
                     " AND notebook.id = homework_visa.homework_id)" +
                     " INNER JOIN diary.visa ON (homework_visa.visa_id = visa.id)";
-            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id,
+            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id,
                     audience_id, isVisa, HOMEWORK.toString(), isPublished, params);
 
             query += getHomeworksSessionsSelectResultQuery();
@@ -680,7 +691,7 @@ public class DefaultNotebookService extends DBService implements NotebookService
 
         // filter VISA false case
         if (isVisa != null && !isVisa) {
-            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, teacher_id,
+            query += getFilterQueryNotebookHomeworksSessions(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id,
                     audience_id, isVisa, null, isPublished, params);
             query += getHomeworksSessionsSelectResultQuery();
         }
@@ -698,9 +709,9 @@ public class DefaultNotebookService extends DBService implements NotebookService
     }
 
     private void getNotebookHomeworksSessionsRequest(String structure_id, String start_at, String end_at, String subject_id,
-                                                     String teacher_id, String audience_id, Boolean isVisa, Boolean isPublished,
+                                                     String exceptional_label, String teacher_id, String audience_id, Boolean isVisa, Boolean isPublished,
                                                      Promise<List<Notebook>> promise) {
-        getNotebookHomeworksSessionsRequest(structure_id, start_at, end_at, subject_id, teacher_id, audience_id,
+        getNotebookHomeworksSessionsRequest(structure_id, start_at, end_at, subject_id, exceptional_label, teacher_id, audience_id,
                 isVisa, isPublished, event -> {
                     if (event.failed()) {
                         promise.fail(event.cause());
@@ -732,7 +743,7 @@ public class DefaultNotebookService extends DBService implements NotebookService
     }
 
     private String getFilterQueryNotebookHomeworksSessions(String structure_id, String start_at, String end_at,
-                                                           String subject_id, String teacher_id, String audience_id,
+                                                           String subject_id, String exceptional_label, String teacher_id, String audience_id,
                                                            Boolean isVisa, String visaDiaryType, Boolean isPublished,
                                                            JsonArray params) {
         // structure id
@@ -768,6 +779,13 @@ public class DefaultNotebookService extends DBService implements NotebookService
         if (subject_id != null) {
             query += "AND notebook.subject_id = ? ";
             params.add(subject_id);
+        }
+
+        // free subject label case: same key as the notebook grouping (FREE_SUBJECT_LABEL_KEY), so that a
+        // free-subject notebook only shows its own contents; a real subject ignores the label.
+        if (exceptional_label != null) {
+            query += "AND (NOT " + FREE_SUBJECT_CONDITION + " OR coalesce(notebook.exceptional_label, '') = ?) ";
+            params.add(exceptional_label);
         }
 
         // teacher_id case

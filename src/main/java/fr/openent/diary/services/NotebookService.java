@@ -58,12 +58,16 @@ public interface NotebookService {
      * @param structure_id structure identifier
      * @param start_at     start date
      * @param end_at       end date
-     * @param teacher_id   list teacher identifiers
-     * @param audience_id  list audience identifiers
-     * @param isVisa       filter VISA
-     * @param isPublished  filter Published
-     * @param handler      function handler returning da
+     * @param subject_id        subject identifier
+     * @param exceptional_label label of a free subject (subject_id empty or "exceptional"): a free-subject notebook
+     *                          only holds the contents carrying this label. Ignored when null or for a real subject.
+     * @param teacher_id        list teacher identifiers
+     * @param audience_id       list audience identifiers
+     * @param isVisa            filter VISA
+     * @param isPublished       filter Published
+     * @param handler           function handler returning da
      */
-    void getNotebookHomeworksSessions(String structure_id, String start_at, String end_at, String subject_id, String teacher_id,
-                                      String audience_id, Boolean isVisa, Boolean isPublished, Handler<Either<String, JsonArray>> handler);
+    void getNotebookHomeworksSessions(String structure_id, String start_at, String end_at, String subject_id,
+                                      String exceptional_label, String teacher_id, String audience_id, Boolean isVisa,
+                                      Boolean isPublished, Handler<Either<String, JsonArray>> handler);
 }

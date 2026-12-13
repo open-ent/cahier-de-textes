@@ -8,6 +8,7 @@ public class Field {
     public static final String AUDIENCE_ID = "audience_id";
     public static final String TEACHER_ID = "teacher_id";
     public static final String SUBJECT_ID = "subject_id";
+    public static final String EXCEPTIONAL_LABEL = "exceptional_label";
     public static final String END_AT = "end_at";
     public static final String START_AT = "start_at";
     public static final String ORDERVISA = "orderVisa";

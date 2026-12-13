@@ -97,6 +97,10 @@ public class Notebook {
                 .put("visas", this.visas.toJSON());
     }
 
+    public String getExceptionalLabel() {
+        return exceptional_label;
+    }
+
     public String getNotebookId() {
         return notebook_id;
     }

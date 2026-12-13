@@ -109,6 +109,9 @@ export function contentQuery(n: Notebook, f: NotebookFilters): string {
   p.set('end_at', `${f.end} 23:59:59`);
   p.set('teacher_id', n.teacher.id);
   p.set('subject_id', n.subject.id);
+  // Matière libre : le serveur ne renvoie le libellé que pour elle (« » s'il manque) ; il fait partie
+  // de la clé du cahier, sans lui « Français » et « Arts plastiques » mêleraient leurs séances.
+  if (n.exceptional_label !== null && n.exceptional_label !== undefined) p.set('exceptional_label', n.exceptional_label);
   p.set('audience_id', n.audience.id);
   const visa = triState(f.vised, f.notVised);
   if (visa !== null) p.set('visa', String(visa));
