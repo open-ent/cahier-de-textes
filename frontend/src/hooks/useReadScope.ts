@@ -23,7 +23,9 @@ export function useReadScope() {
   }, [relative, childId, children]);
 
   const canSearch = ctx.has('diarySearch') && (ctx.profile === 'teacher' || ctx.profile === 'personnel');
-  const scope: Scope = readScope(ctx.profile, ctx.userId, canSearch ? teacher : null, canSearch ? classes : [], childId || undefined);
+  // Droit de visa (direction) : le filtre de classe montre la classe entière, pas seulement ses séances.
+  const manager = ctx.has('manageVisa') || ctx.has('readVisa');
+  const scope: Scope = readScope(ctx.profile, ctx.userId, canSearch ? teacher : null, canSearch ? classes : [], childId || undefined, manager);
   return {
     scope,
     canSearch,

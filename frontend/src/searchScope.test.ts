@@ -15,6 +15,15 @@ describe('périmètre de lecture', () => {
     expect(readScope('teacher', 'me', { id: 'me', displayName: 'Moi' }, [])).toEqual({ mode: 'own', audienceIds: [] });
     expect(readScope('teacher', 'me', t, [])).toEqual({ mode: 'external', teacherId: 't2', audienceIds: [] });
   });
+  it('directeur (enseignant avec droit de visa) : la classe entière, « mes séances » sans filtre', () => {
+    expect(readScope('teacher', 'me', null, k, undefined, true)).toEqual({ mode: 'class', audienceIds: ['a1', 'a2'] });
+    expect(readScope('teacher', 'me', null, [], undefined, true)).toEqual({ mode: 'own', audienceIds: [] });
+    expect(readScope('teacher', 'me', t, k, undefined, true)).toEqual({ mode: 'external', teacherId: 't2', audienceIds: ['a1', 'a2'] });
+    expect(readScope('teacher', 'me', { id: 'me', displayName: 'Moi' }, k, undefined, true)).toEqual({ mode: 'own', audienceIds: ['a1', 'a2'] });
+  });
+  it('personnel : classes sans enseignant → toutes les séances de ces classes', () => {
+    expect(readScope('personnel', 'me', null, k)).toEqual({ mode: 'external', audienceIds: ['a1', 'a2'] });
+  });
   it('élève : own sans filtre ; parent : enfant choisi, sinon rien', () => {
     expect(readScope('student', 'me', t, k)).toEqual({ mode: 'own', audienceIds: [] });
     expect(readScope('relative', 'me', null, [], 'c1')).toEqual({ mode: 'child', childId: 'c1' });
@@ -30,5 +39,6 @@ describe('périmètre de lecture', () => {
     expect(courseFilter({ mode: 'external', teacherId: 't2', audienceIds: ['a1'] }, k, 'me')).toEqual({ teacherIds: ['t2'], groups: ['401', '402'] });
     expect(courseFilter({ mode: 'own', audienceIds: [] }, [], 'me')).toEqual({ teacherIds: ['me'], groups: [] });
     expect(courseFilter({ mode: 'none' }, [], 'me')).toEqual({});
+    expect(courseFilter({ mode: 'class', audienceIds: ['a1'] }, k, 'me')).toEqual({ teacherIds: [], groups: ['401', '402'] });
   });
 });

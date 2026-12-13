@@ -59,6 +59,10 @@ export function Notebooks() {
   const canVisa = ctx.has('manageVisa');
   const canReadVisa = ctx.has('readVisa');
   const canMass = ctx.has('adminVisaMassManage');
+  // Enseignant titulaire d'un droit de visa (directeur d'école) : il cherche par enseignant ou par classe, comme un
+  // personnel de direction ; sans filtre, il garde ses propres cahiers.
+  const teacherManager = teacherProfile && (canVisa || canReadVisa);
+  const ownOnly = teacherProfile && !teacherManager;
 
   const year = useQuery({ queryKey: ['diary', 'school-year', structureId], queryFn: () => api.getSchoolYear(structureId), enabled: !!structureId });
   const [filters, setFilters] = useState<Omit<NotebookFilters, 'structureId' | 'page'>>({
@@ -75,11 +79,13 @@ export function Notebooks() {
     setFilters((f) => ({ ...f, start: year.data?.start ?? ymd(fallback) }));
   }, [filters.start, year.isLoading, year.data]);
 
-  // Un enseignant ne voit que ses cahiers tant qu'il n'a pas choisi d'enseignants.
+  // Un enseignant ne voit que ses cahiers tant qu'il n'a pas choisi d'enseignants ; avec le droit de visa, le choix
+  // d'une classe montre tous les cahiers de la classe.
+  const ownByDefault = teacherProfile && teachers.length === 0 && !(teacherManager && classes.length > 0);
   const effective: NotebookFilters = {
     ...filters,
     structureId,
-    teacherIds: teacherProfile && teachers.length === 0 ? [ctx.userId] : teachers.map((x) => x.id),
+    teacherIds: ownByDefault ? [ctx.userId] : teachers.map((x) => x.id),
     audienceIds: classes.map((c) => c.id),
   };
   const [mass, setMass] = useState<MassList | null>(null);
@@ -216,7 +222,7 @@ export function Notebooks() {
             {toggleBtn(filters.notPublished, t('notpublished.p', { defaultValue: 'Non publiés' }), () => { const r = toggleExclusive(filters.published, filters.notPublished, 'no'); changeFilters({ published: r.yes, notPublished: r.no }); }, 'not-published')}
           </div>
         </div>
-        {!teacherProfile && ctx.has('diarySearch') && (
+        {!ownOnly && ctx.has('diarySearch') && (
           <FilterSearch
             structureId={structureId}
             teachers={teachers}
@@ -280,7 +286,7 @@ export function Notebooks() {
                 </Table.Th>
                 <Table.Th>{t('utils.group', { defaultValue: 'Classe' })}</Table.Th>
                 <Table.Th>{t('subjects', { defaultValue: 'Matières' })}</Table.Th>
-                {!teacherProfile && <Table.Th>{t('utils.teacher', { defaultValue: 'Enseignant' })}</Table.Th>}
+                {!ownOnly && <Table.Th>{t('utils.teacher', { defaultValue: 'Enseignant' })}</Table.Th>}
                 <Table.Th>{t('sessions.admin.lastUpdateSession', { defaultValue: 'Modifié le' })}</Table.Th>
                 <Table.Th>{t('sessions.admin.numberSessions', { defaultValue: 'Nombre de séances' })}</Table.Th>
                 <Table.Th>
@@ -312,7 +318,7 @@ export function Notebooks() {
                   notebook={n}
                   checked={selected.has(key)}
                   opened={open.has(key)}
-                  showTeacher={!teacherProfile}
+                  showTeacher={!ownOnly}
                   loadKey={contentQuery(n, effective)}
                   onToggleOpen={() => toggleOpen(n)}
                   onCheck={(on) => toggleSel(n, on)}

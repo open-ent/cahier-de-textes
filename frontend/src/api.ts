@@ -258,9 +258,25 @@ export const searchTeachers = async (structureId: string, q: string): Promise<Se
 export const searchClasses = async (structureId: string, q: string): Promise<SearchClass[]> =>
   json<SearchClass[]>(await fetch(`/diary/search/groups?structureId=${structureId}&q=${encodeURIComponent(q.toLowerCase())}&field=name`, base)).then((a) => a ?? []).catch(() => []);
 
-/** Séances du périmètre : own, external, child ; rien si aucun enfant n'est choisi (parent). */
+/** Lignes de deux lectures, sans doublon (même `id`), la première l'emportant. Ex. ses brouillons + les séances publiées de la classe. */
+const mergeById = <T extends { id: number }>(first: T[], second: T[]): T[] => {
+  const seen = new Set(first.map((x) => x.id));
+  return [...first, ...second.filter((x) => !seen.has(x.id))];
+};
+
+/**
+ * Séances du périmètre : own, external, child ; rien si aucun enfant n'est choisi (parent).
+ * « class » (direction) : ses propres séances de ces classes, brouillons compris, puis celles des autres enseignants.
+ */
 export const readSessions = async (scope: Scope, start: string, end: string, structureId: string, subjectId?: string): Promise<Session[]> => {
   if (scope.mode === 'none') return [];
+  if (scope.mode === 'class') {
+    const [own, all] = await Promise.all([
+      readSessions({ mode: 'own', audienceIds: scope.audienceIds }, start, end, structureId, subjectId),
+      readSessions({ mode: 'external', audienceIds: scope.audienceIds }, start, end, structureId, subjectId),
+    ]);
+    return mergeById(own, all);
+  }
   const url =
     scope.mode === 'child'
       ? `/diary/sessions/child/${start}/${end}/${scope.childId}${subjectId ? `?subjectId=${encodeURIComponent(subjectId)}` : ''}`
@@ -270,9 +286,16 @@ export const readSessions = async (scope: Scope, start: string, end: string, str
   return json<Session[]>(await fetch(url, base)).then((a) => a ?? []);
 };
 
-/** Devoirs du périmètre : own, external, child (enfant + établissement). */
+/** Devoirs du périmètre : own, external, child (enfant + établissement) ; « class » comme readSessions. */
 export const readHomeworks = async (scope: Scope, start: string, end: string, structureId: string, subjectId?: string): Promise<Homework[]> => {
   if (scope.mode === 'none') return [];
+  if (scope.mode === 'class') {
+    const [own, all] = await Promise.all([
+      readHomeworks({ mode: 'own', audienceIds: scope.audienceIds }, start, end, structureId, subjectId),
+      readHomeworks({ mode: 'external', audienceIds: scope.audienceIds }, start, end, structureId, subjectId),
+    ]);
+    return mergeById(own, all);
+  }
   const url =
     scope.mode === 'child'
       ? `/diary/homeworks/child/${start}/${end}/${scope.childId}/${structureId}${subjectId ? `?subjectId=${encodeURIComponent(subjectId)}` : ''}`
