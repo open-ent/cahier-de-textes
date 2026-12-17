@@ -457,6 +457,47 @@ export const searchMediacentre = async (query: string): Promise<unknown[]> => {
   return Array.isArray(body) ? body : [];
 };
 
+/** Documents de l'utilisateur dans l'espace documentaire (tous dossiers) — GET /workspace/documents. */
+export const listOwnDocuments = async (): Promise<Array<{ _id: string; name: string; modified?: string; created?: string; protected?: boolean; public?: boolean }>> => {
+  const res = await fetch('/workspace/documents?filter=owner&includeall=true', base);
+  if (!res.ok) throw new Error(String(res.status));
+  const body = await res.json();
+  return Array.isArray(body) ? body : [];
+};
+
+/**
+ * Copie « protégée » d'un document, lisible par toute personne qui voit la séance, comme le fait la
+ * médiathèque du socle — POST /workspace/documents/transfer. Renvoie la copie (nouvel identifiant).
+ */
+export const transferToProtected = async (id: string): Promise<{ _id: string; name: string }> => {
+  const res = await fetch('/workspace/documents/transfer', {
+    ...base,
+    method: 'POST',
+    headers: mutHeaders(),
+    body: JSON.stringify({ application: 'diary', visibility: 'protected', ids: [id] }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  const body = (await res.json()) as Array<{ _id: string; name: string }> | null;
+  if (!Array.isArray(body) || !body[0]?._id) throw new Error('transfer');
+  return body[0];
+};
+
+/** Formats que la suite bureautique sait créer (ex. ["docx", "xlsx", "pptx"]) — GET /lool/providers/context. */
+export const officeTemplates = async (): Promise<string[]> => {
+  const res = await fetch('/lool/providers/context', base);
+  if (!res.ok) return [];
+  const body = (await res.json()) as { templates?: string[] } | null;
+  return Array.isArray(body?.templates) ? body!.templates! : [];
+};
+
+/** Applications de l'utilisateur (connecteurs compris) — GET /applications-list. */
+export const applicationsList = async (): Promise<Array<{ name?: string; displayName?: string; address?: string; isExternal?: boolean }>> => {
+  const res = await fetch('/applications-list', base);
+  if (!res.ok) return [];
+  const body = (await res.json()) as { apps?: unknown[] } | null;
+  return Array.isArray(body?.apps) ? (body!.apps as Array<{ name?: string; displayName?: string; address?: string; isExternal?: boolean }>) : [];
+};
+
 /** Publie une séance (visible des élèves) — POST /diary/session/publish/:id. */
 export const publishSession = async (id: number): Promise<void> => {
   const res = await fetch(`/diary/session/publish/${id}`, { ...base, method: 'POST', headers: mutHeaders(), body: '{}' });
@@ -674,6 +715,10 @@ export const api = {
   deleteSession,
   getRbsResources,
   searchMediacentre,
+  listOwnDocuments,
+  transferToProtected,
+  officeTemplates,
+  applicationsList,
   getCourses,
   getCalendarOptions,
   saveCalendarOptions,

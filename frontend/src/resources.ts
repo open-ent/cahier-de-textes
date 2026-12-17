@@ -5,10 +5,13 @@
 /**
  * Ressource d'une séance. Ex. document : { type: "workspace", id: "a1…", name: "Exercices.pdf",
  * url: "/workspace/document/a1…" } ; médiacentre : { type: "mediacentre", id: "…",
- * name: "Le Robert junior", url: "https://…", image: "https://…" }.
+ * name: "Le Robert junior", url: "https://…", image: "https://…" } ; production bureautique :
+ * { type: "office", id: "b2…", name: "Fiche de lecture.docx", url: "/lool/documents/b2…/open" } ;
+ * service connecté : { type: "link", id: "https://elea…", name: "Classe virtuelle du 12/01",
+ * url: "https://elea…" }.
  */
 export interface SessionResource {
-  type: 'workspace' | 'mediacentre';
+  type: 'workspace' | 'mediacentre' | 'office' | 'link';
   id: string;
   name: string;
   url: string;
@@ -71,4 +74,83 @@ export function parseMediacentreFrames(frames: unknown): MediacentreItem[] {
     const list = (f as { data?: { resources?: unknown } })?.data?.resources;
     return Array.isArray(list) ? (list as MediacentreItem[]) : [];
   });
+}
+
+/** Extensions que la suite bureautique intégrée sait créer et ouvrir (ex. « Fiche.docx »). */
+export const OFFICE_EXTENSIONS = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'xls', 'ppt'];
+
+export const isOfficeFile = (name: string | undefined): boolean =>
+  OFFICE_EXTENSIONS.includes((/\.([A-Za-z0-9]{1,5})$/.exec(name ?? '')?.[1] ?? '').toLowerCase());
+
+/** Document de l'espace documentaire (copie protégée, lisible par les élèves de la séance). */
+export interface OfficeDocument {
+  _id: string;
+  name: string;
+  modified?: string;
+  created?: string;
+}
+
+/**
+ * Production bureautique jointe à la séance : elle s'ouvre dans la suite bureautique de l'ENT, sans
+ * nouvelle authentification. Ex. { _id: "b2", name: "Fiche.docx" } → url /lool/documents/b2/open.
+ */
+export function officeResource(doc: OfficeDocument): SessionResource | null {
+  if (!doc?._id || !isOfficeFile(doc.name)) return null;
+  return { type: 'office', id: doc._id, name: doc.name, url: `/lool/documents/${doc._id}/open` };
+}
+
+/**
+ * Documents bureautiques de l'utilisateur, du plus récent au plus ancien, pour joindre celui qu'il
+ * vient de rédiger. Ex. [Notes.txt, A.docx (lundi), B.pptx (mardi)] → [B.pptx, A.docx].
+ */
+export function recentOfficeDocuments<T extends OfficeDocument>(docs: T[], limit = 10): T[] {
+  const date = (d: OfficeDocument) => Date.parse(d.modified ?? d.created ?? '') || 0;
+  return (docs ?? []).filter((d) => isOfficeFile(d.name)).sort((a, b) => date(b) - date(a)).slice(0, limit);
+}
+
+/** Adresse http(s) valide, sinon null. Ex. « elea.ac-dijon.fr/course/12 » → « https://elea.ac-dijon.fr/course/12 ». */
+export function normalizeServiceUrl(raw: string): string | null {
+  const v = (raw ?? '').trim();
+  if (!v) return null;
+  if (v.startsWith('/')) return v;
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withScheme);
+    return u.hostname.includes('.') ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lien vers un service connecté (ÉLÉA, classe virtuelle…). Ex. (« Classe virtuelle », « visio.fr/abc »). */
+export function linkResource(label: string, rawUrl: string): SessionResource | null {
+  const url = normalizeServiceUrl(rawUrl);
+  if (!url) return null;
+  return { type: 'link', id: url, name: label.trim() || url, url };
+}
+
+/** Application de l'ENT, telle que /applications-list la renvoie. */
+export interface EntApplication {
+  name?: string;
+  displayName?: string;
+  address?: string;
+  isExternal?: boolean;
+}
+
+/** Services connectés proposés dans « Lien vers un service » : les connecteurs (ÉLÉA, Moodle, visio…). */
+const SERVICE_HINTS = /moodle|elea|éléa|visio|classe[- ]virtuelle|bbb|lti|eliot|pix|nextcloud|peertube|video/i;
+
+export function serviceSuggestions(apps: EntApplication[]): Array<{ label: string; url: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ label: string; url: string }> = [];
+  for (const a of apps ?? []) {
+    const url = (a.address ?? '').trim();
+    if (!url) continue;
+    const label = (a.displayName || a.name || url).trim();
+    if (!a.isExternal && !/^https?:\/\//i.test(url) && !SERVICE_HINTS.test(`${a.name} ${a.displayName}`)) continue;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push({ label, url });
+  }
+  return out.sort((x, y) => x.label.localeCompare(y.label, 'fr'));
 }

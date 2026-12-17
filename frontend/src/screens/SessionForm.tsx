@@ -29,6 +29,8 @@ import {
 } from '../sessionForm';
 import { draftFromHomework, futureSessions as pickFutureSessions, HomeworkDraft, homeworkPayload } from '../homeworkForm';
 import { MediacentrePicker } from './MediacentrePicker';
+import { OfficeDocumentPicker } from './OfficeDocumentPicker';
+import { ServiceLinkPicker } from './ServiceLinkPicker';
 import { homeworksFrom, sessionFieldsFrom } from '../progressionApply';
 import { buildTree, flatten } from '../progressions';
 import { PendingModifications } from './PendingModifications';
@@ -46,7 +48,8 @@ const editorContent = (html: string) => (html && html.trim() ? html : '<p></p>')
  * Séance du cahier de textes, comme l'AngularJS (session/session-page.html, session-form.html) :
  * création (`#/seance/nouvelle`), depuis un cours de l'emploi du temps (`?course=…`), modification
  * ou consultation (`#/seance/:id`). Matière, classe, type, titre, date et horaires, salle et
- * réservations, publication, description riche, documents (espace documentaire, médiacentre) et
+ * réservations, publication, description riche, documents (espace documentaire, médiacentre,
+ * production bureautique, lien vers un service connecté) et
  * suppression (bloquée par un visa). Ex. cours de maths du lundi 8 h → séance pré-remplie.
  */
 export function SessionForm() {
@@ -73,6 +76,8 @@ export function SessionForm() {
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [mediacentre, setMediacentre] = useState(false);
+  const [office, setOffice] = useState(false);
+  const [serviceLink, setServiceLink] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rbsPick, setRbsPick] = useState('');
   const [homeworks, setHomeworks] = useState<HomeworkDraft[]>([]);
@@ -418,6 +423,12 @@ export function SessionForm() {
                 <button type="button" className="btn btn-outline-tertiary btn-sm" onClick={() => setMediacentre(true)}>
                   {t('diary.resources.add.mediacentre', { defaultValue: 'Ajouter une ressource du médiacentre' })}
                 </button>
+                <button type="button" className="btn btn-outline-tertiary btn-sm" onClick={() => setOffice(true)}>
+                  {t('diary.resources.add.office', { defaultValue: 'Ajouter une production bureautique' })}
+                </button>
+                <button type="button" className="btn btn-outline-tertiary btn-sm" onClick={() => setServiceLink(true)}>
+                  {t('diary.resources.add.link', { defaultValue: 'Ajouter un lien vers un service' })}
+                </button>
               </div>
             )}
             {draft.resources.length === 0 ? (
@@ -428,6 +439,8 @@ export function SessionForm() {
                   <li key={`${r.type}-${r.id}`} className="d-flex align-items-center gap-8 py-4 border-bottom">
                     <a href={r.url} target="_blank" rel="noreferrer">{r.name}</a>
                     {r.type === 'mediacentre' && <span className="text-gray-700 small">{t('diary.resources.mediacentre', { defaultValue: 'médiacentre' })}</span>}
+                    {r.type === 'office' && <span className="text-gray-700 small">{t('diary.resources.office', { defaultValue: 'document bureautique' })}</span>}
+                    {r.type === 'link' && <span className="text-gray-700 small">{t('diary.resources.link', { defaultValue: 'service connecté' })}</span>}
                     {editable && (
                       <button type="button" className="btn btn-ghost-danger btn-sm px-0 ms-auto" onClick={() => set('resources', draft.resources.filter((x) => !(x.type === r.type && x.id === r.id)))}>
                         {t('diary.remove', { defaultValue: 'Retirer' })}
@@ -486,6 +499,12 @@ export function SessionForm() {
 
       {mediacentre && (
         <MediacentrePicker attached={draft.resources} onAdd={(resource) => setDraft((d) => ({ ...d, resources: addResources(d.resources, [resource]).resources }))} onClose={() => setMediacentre(false)} />
+      )}
+      {office && (
+        <OfficeDocumentPicker attached={draft.resources} onAdd={(resource) => setDraft((d) => ({ ...d, resources: addResources(d.resources, [resource]).resources }))} onClose={() => setOffice(false)} />
+      )}
+      {serviceLink && (
+        <ServiceLinkPicker onAdd={(resource) => setDraft((d) => ({ ...d, resources: addResources(d.resources, [resource]).resources }))} onClose={() => setServiceLink(false)} />
       )}
       <MediaLibrary appCode={appCode} ref={mediaLibraryRef} multiple visibility="protected" {...mediaLibraryHandlers} onSuccess={onPickFiles} />
       {confirmDelete && (
