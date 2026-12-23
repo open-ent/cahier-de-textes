@@ -5,6 +5,7 @@ import { CSSProperties, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { normalizeLocation } from '../homeworkForm';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Empty } from '../components/Empty';
@@ -249,6 +250,7 @@ export function Homeworks() {
                   <Table.Th>{t('diary.subject', { defaultValue: 'Matière' })}</Table.Th>
                   <Table.Th>{t('diary.class', { defaultValue: 'Classe' })}</Table.Th>
                   <Table.Th>{t('diary.type', { defaultValue: 'Type' })}</Table.Th>
+                  <Table.Th>{t('diary.homework.location', { defaultValue: 'Lieu du travail' })}</Table.Th>
                   <Table.Th>{t('diary.description', { defaultValue: 'Description' })}</Table.Th>
                   {ctx.has('setProgressHomework') && ctx.profile === 'student' && <Table.Th>{t('diary.homework.done', { defaultValue: 'Fait' })}</Table.Th>}
                   {canManage && <Table.Th className="text-end">{t('diary.actions', { defaultValue: 'Actions' })}</Table.Th>}
@@ -261,6 +263,9 @@ export function Homeworks() {
                     <Table.Td>{h.exceptional_label || subjectName.get(h.subject_id) || h.subject_id}</Table.Td>
                     <Table.Td>{className.get(h.audience_id) ?? h.audience_id}</Table.Td>
                     <Table.Td>{h.type_id ? typeLabel.get(h.type_id) ?? '' : ''}</Table.Td>
+                    <Table.Td data-location={normalizeLocation(h.location)}>
+                      {normalizeLocation(h.location) === 'SCHOOL' ? t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' }) : t('diary.homework.location.home', { defaultValue: 'À la maison' })}
+                    </Table.Td>
                     <Table.Td>
                       <Link to={`/devoir/${h.id}`}>{stripHtml(h.description) || t('diary.homework', { defaultValue: 'Devoir' })}</Link>
                     </Table.Td>

@@ -13,6 +13,15 @@ import { EXCEPTIONAL, exceptionalLabelOf, htmlToXhtml, subjectKeyOf } from './se
 
 export const HOMEWORK_COLOR = '#ff9700';
 
+/**
+ * Lieu du travail à faire : « HOME » (à la maison, valeur par défaut) ou « SCHOOL » (dans
+ * l'établissement). Ex. un exposé préparé en salle d'étude → « SCHOOL ».
+ */
+export type HomeworkLocation = 'HOME' | 'SCHOOL';
+
+/** Valeur serveur inconnue ou absente (devoir créé avant cette fonction) → à la maison. */
+export const normalizeLocation = (v?: string | null): HomeworkLocation => (v === 'SCHOOL' ? 'SCHOOL' : 'HOME');
+
 export interface HomeworkDraft {
   /** Clé locale stable (le devoir n'a pas d'identifiant avant enregistrement). */
   key: string;
@@ -23,6 +32,7 @@ export interface HomeworkDraft {
   dueSessionId: string;
   dueDate: string;
   estimatedTime: number;
+  location: HomeworkLocation;
   description: string;
   published: boolean;
   /** Retiré de la liste : supprimé à l'enregistrement s'il existe déjà. */
@@ -41,6 +51,7 @@ export const emptyHomework = (): HomeworkDraft => ({
   dueSessionId: '',
   dueDate: '',
   estimatedTime: 0,
+  location: 'HOME',
   description: '',
   published: false,
 });
@@ -70,6 +81,7 @@ export function homeworkPayload(
     from_session_id: ctx.sessionId,
     audience_id: ctx.audienceId,
     estimatedTime: h.estimatedTime || 0,
+    location: h.location,
     due_date: session ? ctx.dueSessionDate ?? h.dueDate : h.dueDate,
     description: htmlToXhtml(h.description),
     color: HOMEWORK_COLOR,
@@ -86,6 +98,7 @@ export function draftFromHomework(h: {
   session_id?: number | null;
   due_date?: string;
   estimatedTime?: number;
+  location?: string | null;
   description?: string;
   is_published?: boolean;
 }): HomeworkDraft {
@@ -97,6 +110,7 @@ export function draftFromHomework(h: {
     dueSessionId: h.session_id != null ? String(h.session_id) : '',
     dueDate: (h.due_date ?? '').slice(0, 10),
     estimatedTime: Number(h.estimatedTime ?? 0),
+    location: normalizeLocation(h.location),
     description: h.description ?? '',
     published: !!h.is_published,
   };
@@ -142,6 +156,7 @@ export interface HomeworkPageDraft {
   dueSessionId: string;
   dueDate: string;
   estimatedTime: number;
+  location: HomeworkLocation;
   description: string;
   published: boolean;
   resources: SessionResource[];
@@ -162,6 +177,7 @@ export const emptyHomeworkPage = (): HomeworkPageDraft => ({
   dueSessionId: '',
   dueDate: '',
   estimatedTime: 0,
+  location: 'HOME',
   description: '',
   published: false,
   resources: [],
@@ -191,6 +207,7 @@ export function homeworkPagePayload(d: HomeworkPageDraft, ctx: { structureId: st
     ...(d.fromSessionId != null ? { from_session_id: d.fromSessionId } : {}),
     audience_id: d.audienceId,
     estimatedTime: d.estimatedTime || 0,
+    location: d.location,
     due_date: session ? ctx.dueSessionDate ?? d.dueDate : d.dueDate,
     description: htmlToXhtml(d.description),
     color: HOMEWORK_COLOR,
@@ -212,6 +229,7 @@ export function draftFromHomeworkPage(h: {
   due_date?: string;
   estimatedTime?: number;
   estimatedtime?: number;
+  location?: string | null;
   description?: string;
   is_published?: boolean;
   resources?: unknown;
@@ -236,6 +254,7 @@ export function draftFromHomeworkPage(h: {
     dueSessionId: h.session_id != null ? String(h.session_id) : '',
     dueDate: (h.due_date ?? '').slice(0, 10),
     estimatedTime: Number(h.estimatedTime ?? h.estimatedtime ?? 0),
+    location: normalizeLocation(h.location),
     description: h.description ?? '',
     published: !!h.is_published,
     resources,

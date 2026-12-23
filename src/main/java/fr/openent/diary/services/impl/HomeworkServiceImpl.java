@@ -36,6 +36,26 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
     private static final String PREPARED = "prepared" ;
     private static final Logger LOGGER = LoggerFactory.getLogger(ProgessionServiceImpl.class);
 
+    /** Lieux possibles du travail à faire ; HOME par défaut (devoirs existants compris). */
+    public static final String LOCATION_HOME = "HOME";
+    public static final String LOCATION_SCHOOL = "SCHOOL";
+
+    /**
+     * Valeur de lieu valide : « school » ou « SCHOOL » → SCHOOL ; absent ou inconnu → HOME.
+     */
+    static String normalizeLocation(String location) {
+        return location != null && LOCATION_SCHOOL.equalsIgnoreCase(location.trim()) ? LOCATION_SCHOOL : LOCATION_HOME;
+    }
+
+    /** Filtre de liste : null si absent ou inconnu (pas de filtre), sinon HOME ou SCHOOL. */
+    static String locationFilter(String location) {
+        if (location == null) return null;
+        String l = location.trim();
+        if (LOCATION_HOME.equalsIgnoreCase(l)) return LOCATION_HOME;
+        if (LOCATION_SCHOOL.equalsIgnoreCase(l)) return LOCATION_SCHOOL;
+        return null;
+    }
+
     private final DiaryService diaryService = new DiaryServiceImpl();
     private final SubjectService subjectService;
     private final GroupService groupService;
@@ -95,14 +115,20 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
     @Override
     public void getOwnHomeworks(String structureId, String startDate, String endDate, UserInfos user, String subjectId,
                                 String teacherId, List<String> audienceIds, Handler<Either<String, JsonArray>> handler) {
+        getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceIds, null, handler);
+    }
+
+    @Override
+    public void getOwnHomeworks(String structureId, String startDate, String endDate, UserInfos user, String subjectId,
+                                String teacherId, List<String> audienceIds, String location, Handler<Either<String, JsonArray>> handler) {
         if (user.getType().equals("Student")) {
-            this.getChildHomeworks(structureId, startDate, endDate, user.getUserId(), subjectId, handler);
+            this.getChildHomeworks(structureId, startDate, endDate, user.getUserId(), subjectId, location, handler);
         } else if (user.getType().equals("Teacher")) {
             List<String> listAudienceId = audienceIds != null && !audienceIds.isEmpty() ? audienceIds : null;
             List<String> listTeacherId = teacherId != null && !teacherId.equals("") ? Arrays.asList(teacherId) : null;
 
             this.getHomeworks(structureId, startDate, endDate, (teacherId != null) ? null : user.getUserId(),
-                    listAudienceId, listTeacherId, subjectId, false, handler);
+                    listAudienceId, listTeacherId, subjectId, false, locationFilter(location), handler);
         } else {
             // Profils non gérés (Personnel, Relative, Guest...) : pas de devoirs "own",
             // mais on doit toujours répondre pour ne pas laisser la requête en attente.
@@ -112,14 +138,24 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
 
     @Override
     public void getExternalHomeworks(String startDate, String endDate, String teacherId, List<String> audienceIds, String subjectId, Handler<Either<String, JsonArray>> handler) {
+        getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId, null, handler);
+    }
+
+    @Override
+    public void getExternalHomeworks(String startDate, String endDate, String teacherId, List<String> audienceIds, String subjectId, String location, Handler<Either<String, JsonArray>> handler) {
         List<String> listAudienceId = audienceIds != null && !audienceIds.isEmpty() ? audienceIds : null;
         List<String> listTeacherId = teacherId != null && !teacherId.equals("") ? Arrays.asList(teacherId) : null;
 
-        this.getHomeworks("", startDate, endDate, null, listAudienceId, listTeacherId, subjectId, true, handler);
+        this.getHomeworks("", startDate, endDate, null, listAudienceId, listTeacherId, subjectId, true, locationFilter(location), handler);
     }
 
     @Override
     public void getChildHomeworks(String structureId, String startDate, String endDate, String childId, String subjectId, Handler<Either<String, JsonArray>> handler) {
+        getChildHomeworks(structureId, startDate, endDate, childId, subjectId, null, handler);
+    }
+
+    @Override
+    public void getChildHomeworks(String structureId, String startDate, String endDate, String childId, String subjectId, String location, Handler<Either<String, JsonArray>> handler) {
         // Get child audiences
         diaryService.getAudienceFromChild(childId, response -> {
             if(response.isRight()){
@@ -133,7 +169,7 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
                     handler.handle(new Either.Right<>(new JsonArray()));
                     return;
                 }
-                this.getStudentHomeworks(structureId, childId, startDate, endDate, null, listAudienceId, null, subjectId, true,  handler);
+                this.getStudentHomeworks(structureId, childId, startDate, endDate, null, listAudienceId, null, subjectId, true, locationFilter(location), handler);
             } else {
                 handler.handle(new Either.Left<>(response.left().getValue()));
             }
@@ -153,10 +189,15 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
      */
     private void getHomeworks(String structureId, String startDate, String endDate, String ownerId, List<String> listAudienceId, List<String> listTeacherId,
                               String subjectId, boolean onlyPublished, Handler<Either<String, JsonArray>> handler) {
+        getHomeworks(structureId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, null, handler);
+    }
+
+    private void getHomeworks(String structureId, String startDate, String endDate, String ownerId, List<String> listAudienceId, List<String> listTeacherId,
+                              String subjectId, boolean onlyPublished, String location, Handler<Either<String, JsonArray>> handler) {
         JsonArray values = new JsonArray();
         String query;
 
-        query = this.getCTEHomeworkQuery(structureId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, values) +
+        query = this.getCTEHomeworkQuery(structureId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, location, values) +
                 this.getSelectHomeworkQuery();
 
         proceedHomeworks(handler, values, query);
@@ -296,6 +337,14 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
                                                    List<String> listAudienceId, List<String> listTeacherId,
                                                    String subjectId, boolean onlyPublished, JsonArray values,
                                                    String query) {
+        return getWhereContentGetHomeworkQuery(structureID, startDate, endDate, ownerId, listAudienceId, listTeacherId,
+                subjectId, onlyPublished, null, values, query);
+    }
+
+    private String getWhereContentGetHomeworkQuery(String structureID, String startDate, String endDate, String ownerId,
+                                                   List<String> listAudienceId, List<String> listTeacherId,
+                                                   String subjectId, boolean onlyPublished, String location, JsonArray values,
+                                                   String query) {
         if (startDate != null && endDate != null) {
             query += " AND (h.due_date >= to_date(?,'YYYY-MM-DD')";
             query += " AND h.due_date <= to_date(?,'YYYY-MM-DD')";
@@ -332,6 +381,12 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
             query += " AND h.is_published = true";
         }
 
+        // Lieu du travail : ex. « SCHOOL » ne garde que les devoirs à faire dans l'établissement.
+        if (location != null) {
+            query += " AND h.location = ?";
+            values.add(location);
+        }
+
         if (ownerId != null) {
             query += " AND h.owner_id = ?";
             values.add(ownerId);
@@ -344,13 +399,20 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
     private String getCTEHomeworkQuery(String structureID, String startDate, String endDate, String ownerId,
                                        List<String> listAudienceId, List<String> listTeacherId, String subjectId,
                                        boolean onlyPublished, JsonArray values) {
+        return getCTEHomeworkQuery(structureID, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId,
+                onlyPublished, null, values);
+    }
+
+    private String getCTEHomeworkQuery(String structureID, String startDate, String endDate, String ownerId,
+                                       List<String> listAudienceId, List<String> listTeacherId, String subjectId,
+                                       boolean onlyPublished, String location, JsonArray values) {
         String query = " WITH homework_filter AS (" +
                         " SELECT h.*, to_json(homework_type) AS type " +
                         " FROM " + Diary.DIARY_SCHEMA + ".homework h" +
                         " INNER JOIN diary.homework_type ON h.type_id = homework_type.id" +
                         " WHERE h.archive_school_year IS NULL";
 
-        query = getWhereContentGetHomeworkQuery(structureID, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, values, query);
+        query = getWhereContentGetHomeworkQuery(structureID, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, location, values, query);
         query += " ) ";
 
         return query;
@@ -387,11 +449,16 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
      */
     private void getStudentHomeworks(String structureId, String studentId, String startDate, String endDate, String ownerId, List<String> listAudienceId, List<String> listTeacherId,
                               String subjectId, boolean onlyPublished, Handler<Either<String, JsonArray>> handler) {
+        getStudentHomeworks(structureId, studentId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, null, handler);
+    }
+
+    private void getStudentHomeworks(String structureId, String studentId, String startDate, String endDate, String ownerId, List<String> listAudienceId, List<String> listTeacherId,
+                              String subjectId, boolean onlyPublished, String location, Handler<Either<String, JsonArray>> handler) {
 
         JsonArray values = new JsonArray();
 
         String query;
-        query = this.getCTEHomeworkQuery(structureId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, values)
+        query = this.getCTEHomeworkQuery(structureId, startDate, endDate, ownerId, listAudienceId, listTeacherId, subjectId, onlyPublished, location, values)
                 + this.getSelectHomeworkStudentQuery(studentId, values);
 
         proceedHomeworks(handler, values, query);
@@ -401,10 +468,10 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
     public void createHomework(JsonObject homework, UserInfos user, Handler<Either<String, JsonObject>> handler) {
         JsonArray values = new JsonArray();
         String query = "INSERT INTO " + Diary.DIARY_SCHEMA + ".homework (subject_id, exceptional_label, structure_id, teacher_id, audience_id, estimatedTime, " +
-                "color, description, is_published, from_session_id, session_id, due_date, type_id, resources, owner_id " +
+                "color, description, is_published, from_session_id, session_id, due_date, type_id, resources, owner_id, location " +
                 ", created, modified" + ((homework.getBoolean("is_published") == true)? " , publish_date) " : ")" )+
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " +
-                "to_date(?,'YYYY-MM-DD'), ?, ?::jsonb, ?, NOW()," +
+                "to_date(?,'YYYY-MM-DD'), ?, ?::jsonb, ?, ?, NOW()," +
                 " NOW()"+((homework.getBoolean("is_published") == true)? " , NOW()) " : ")" )+" RETURNING id";
 
         values.add(homework.getString("subject_id"));
@@ -448,6 +515,8 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
         // resources : tableau JSON des ressources attachées (espace doc / médiacentre / Éléa)
         values.add(homework.getJsonArray("resources") != null ? homework.getJsonArray("resources").encode() : "[]");
         values.add(user.getUserId());
+        // Lieu absent = à la maison, comme les devoirs créés avant cette fonction.
+        values.add(normalizeLocation(homework.getString("location")));
 
         Sql.getInstance().prepared(query, values, SqlResult.validUniqueResultHandler(handler));
         this.eventStore.createAndStoreEvent(EventStores.CREATE_HOMEWORK, user);
@@ -477,6 +546,12 @@ public class HomeworkServiceImpl extends SqlCrudService implements HomeworkServi
         if(homework.getInteger("session_id") != null || Boolean.TRUE.equals(homework.getBoolean("detachFromSession"))) {
             query += ", session_id = ?";
             values.add(homework.getInteger("session_id"));
+        }
+
+        // Lieu : modifié seulement s'il est envoyé (un ancien client ne l'écrase pas).
+        if (homework.getString("location") != null) {
+            query += ", location = ?";
+            values.add(normalizeLocation(homework.getString("location")));
         }
 
         if(homework.getBoolean("is_published") != null) {

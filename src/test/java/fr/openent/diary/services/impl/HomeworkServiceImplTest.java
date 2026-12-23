@@ -232,8 +232,8 @@ public class HomeworkServiceImplTest {
     public void testCreateHomework(TestContext ctx) {
         Async async = ctx.async();
 
-        String expectedQuery = "INSERT INTO diary.homework (subject_id, exceptional_label, structure_id, teacher_id, audience_id, estimatedTime, color, description, is_published, from_session_id, session_id, due_date, type_id, resources, owner_id , created, modified , publish_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, to_date(?,'YYYY-MM-DD'), ?, ?::jsonb, ?, NOW(), NOW() , NOW())  RETURNING id";
-        JsonArray expectedParams = new JsonArray("[\"subject_id\",\"exceptional_label\",\"structure_id\",\"userId\",\"audience_id\",1,\"color\",\"description\",true,5,4,\"due_date\",3,\"[]\",\"userId\"]");
+        String expectedQuery = "INSERT INTO diary.homework (subject_id, exceptional_label, structure_id, teacher_id, audience_id, estimatedTime, color, description, is_published, from_session_id, session_id, due_date, type_id, resources, owner_id, location , created, modified , publish_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, to_date(?,'YYYY-MM-DD'), ?, ?::jsonb, ?, ?, NOW(), NOW() , NOW())  RETURNING id";
+        JsonArray expectedParams = new JsonArray("[\"subject_id\",\"exceptional_label\",\"structure_id\",\"userId\",\"audience_id\",1,\"color\",\"description\",true,5,4,\"due_date\",3,\"[]\",\"userId\",\"HOME\"]");
 
         vertx.eventBus().consumer("fr.openent.diary", message -> {
             JsonObject body = (JsonObject) message.body();
@@ -510,5 +510,96 @@ public class HomeworkServiceImplTest {
         UserInfos user = new UserInfos();
         user.setUserId("userId");
         this.homeworkServiceImpl.getWorkload("structureId", "audienceId", "dueDate", true, null);
+    }
+
+    // ── Lieu du travail à faire (maison / établissement) ─────────────────────────────────────────
+
+    @Test
+    public void testNormalizeLocation(TestContext ctx) {
+        ctx.assertEquals("HOME", HomeworkServiceImpl.normalizeLocation(null));
+        ctx.assertEquals("HOME", HomeworkServiceImpl.normalizeLocation(""));
+        ctx.assertEquals("HOME", HomeworkServiceImpl.normalizeLocation("n'importe quoi"));
+        ctx.assertEquals("HOME", HomeworkServiceImpl.normalizeLocation("HOME"));
+        ctx.assertEquals("SCHOOL", HomeworkServiceImpl.normalizeLocation("SCHOOL"));
+        ctx.assertEquals("SCHOOL", HomeworkServiceImpl.normalizeLocation(" school "));
+    }
+
+    @Test
+    public void testLocationFilter(TestContext ctx) {
+        ctx.assertNull(HomeworkServiceImpl.locationFilter(null));
+        ctx.assertNull(HomeworkServiceImpl.locationFilter(""));
+        ctx.assertNull(HomeworkServiceImpl.locationFilter("autre"));
+        ctx.assertEquals("HOME", HomeworkServiceImpl.locationFilter("home"));
+        ctx.assertEquals("SCHOOL", HomeworkServiceImpl.locationFilter("SCHOOL"));
+    }
+
+    @Test
+    public void testCreateHomeworkSchoolLocation(TestContext ctx) {
+        Async async = ctx.async();
+        vertx.eventBus().consumer("fr.openent.diary", message -> {
+            JsonObject body = (JsonObject) message.body();
+            JsonArray values = body.getJsonArray("values");
+            ctx.assertTrue(body.getString("statement").contains("owner_id, location"));
+            // Le lieu est la dernière valeur envoyée.
+            ctx.assertEquals("SCHOOL", values.getString(values.size() - 1));
+            async.complete();
+        });
+        UserInfos user = new UserInfos();
+        user.setUserId("userId");
+        JsonObject homework = new JsonObject("{\"is_published\": false, \"subject_id\": \"s\", \"structure_id\": \"st\"," +
+                " \"audience_id\": \"a\", \"estimatedTime\": 1, \"color\": \"c\", \"description\": \"d\"," +
+                " \"due_date\": \"2026-01-01\", \"type_id\": 3, \"location\": \"SCHOOL\"}");
+        this.homeworkServiceImpl.createHomework(homework, user, null);
+    }
+
+    @Test
+    public void testUpdateHomeworkWithLocation(TestContext ctx) {
+        Async async = ctx.async();
+        vertx.eventBus().consumer("fr.openent.diary", message -> {
+            JsonObject body = (JsonObject) message.body();
+            JsonArray values = body.getJsonArray("values");
+            ctx.assertTrue(body.getString("statement").contains(", location = ?"));
+            // Avant l'identifiant final : le lieu.
+            ctx.assertEquals("SCHOOL", values.getString(values.size() - 2));
+            async.complete();
+        });
+        JsonObject homework = new JsonObject("{\"subject_id\": \"s\", \"structure_id\": \"st\", \"audience_id\": \"a\"," +
+                " \"estimatedTime\": 1, \"color\": \"c\", \"description\": \"d\", \"type_id\": 3, \"location\": \"SCHOOL\"}");
+        this.homeworkServiceImpl.updateHomework(1, false, homework, null);
+    }
+
+    @Test
+    public void testUpdateHomeworkWithoutLocationKeepsValue(TestContext ctx) {
+        Async async = ctx.async();
+        vertx.eventBus().consumer("fr.openent.diary", message -> {
+            ctx.assertFalse(((JsonObject) message.body()).getString("statement").contains("location"));
+            async.complete();
+        });
+        JsonObject homework = new JsonObject("{\"subject_id\": \"s\", \"structure_id\": \"st\", \"audience_id\": \"a\"," +
+                " \"estimatedTime\": 1, \"color\": \"c\", \"description\": \"d\", \"type_id\": 3}");
+        this.homeworkServiceImpl.updateHomework(1, false, homework, null);
+    }
+
+    @Test
+    public void testGetHomeworksFilteredByLocation(TestContext ctx) throws Exception {
+        Async async = ctx.async();
+        vertx.eventBus().consumer("fr.openent.diary", message -> {
+            JsonObject body = (JsonObject) message.body();
+            ctx.assertTrue(body.getString("statement").contains("AND h.subject_id = ? AND h.location = ? AND h.owner_id = ?"));
+            ctx.assertEquals(new JsonArray(Arrays.asList("structureId", "subjectId", "SCHOOL", "ownerId")).toString(),
+                    body.getJsonArray("values").toString());
+            async.complete();
+        });
+        Whitebox.invokeMethod(this.homeworkServiceImpl, "getHomeworks", "structureId", null, null, "ownerId",
+                null, null, "subjectId", false, "SCHOOL", null);
+    }
+
+    @Test
+    public void testWhereWithoutLocationUnchanged(TestContext ctx) throws Exception {
+        JsonArray params = new JsonArray();
+        String result = Whitebox.invokeMethod(this.homeworkServiceImpl, "getWhereContentGetHomeworkQuery", "", null,
+                null, null, null, null, null, false, null, params, "query");
+        ctx.assertEquals("query", result);
+        ctx.assertEquals(0, params.size());
     }
 }

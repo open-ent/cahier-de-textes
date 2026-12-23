@@ -59,8 +59,10 @@ public class HomeworkController extends ControllerHelper {
             String subjectId = request.getParam("subjectId");
             String teacherId = request.getParam("teacherId");
             List<String> audienceId = request.params().getAll("audienceId");
+            // Filtre optionnel ?location=HOME|SCHOOL
+            String location = request.getParam("location");
 
-            homeworkService.getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceId,
+            homeworkService.getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceId, location,
                     SessionController.ownFilter(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request)));
         });
     }
@@ -75,8 +77,9 @@ public class HomeworkController extends ControllerHelper {
         String teacherId = request.getParam("teacherId");
         List<String> audienceIds = request.params().getAll("audienceId");
         String subjectId = request.getParam("subjectId");
+        String location = request.getParam("location");
 
-        UserUtils.getUserInfos(eb, request, user -> homeworkService.getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId,
+        UserUtils.getUserInfos(eb, request, user -> homeworkService.getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId, location,
                 NotebookAccess.filtered(inspectorService, user, DefaultResponseHandler.arrayResponseHandler(request))));
     }
 
@@ -89,6 +92,7 @@ public class HomeworkController extends ControllerHelper {
         String childId = request.getParam("childId");
         String structureId = request.getParam("structureId");
         String subjectId = request.getParam("subjectId");
+        String location = request.getParam("location");
 
         UserUtils.getUserInfos(eb, request, user -> NotebookAccess.forChild(inspectorService, user, childId,
                 DefaultResponseHandler.arrayResponseHandler(request), response -> {
@@ -96,7 +100,7 @@ public class HomeworkController extends ControllerHelper {
                         unauthorized(request);
                         return;
                     }
-                    homeworkService.getChildHomeworks(structureId, startDate, endDate, childId, subjectId, response);
+                    homeworkService.getChildHomeworks(structureId, startDate, endDate, childId, subjectId, location, response);
                 }));
     }
 

@@ -55,6 +55,8 @@ export interface Homework {
   session_id?: number | null;
   from_session_id?: number | null;
   estimatedtime?: number;
+  /** « HOME » (maison) ou « SCHOOL » (établissement) ; absent = maison. */
+  location?: string | null;
   resources?: unknown;
   progress?: { state_label?: string } | null;
 }
@@ -75,6 +77,7 @@ export interface HomeworkInput {
   estimatedTime: number;
   is_published: boolean;
   session_id: null;
+  location?: 'HOME' | 'SCHOOL';
 }
 
 function xsrfHeader(): Record<string, string> {

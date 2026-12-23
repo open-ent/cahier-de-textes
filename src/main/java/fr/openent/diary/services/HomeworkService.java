@@ -15,6 +15,25 @@ public interface HomeworkService {
     void getOwnHomeworks(String structureId,String startDate, String endDate, UserInfos user, String subjectId,
                          String teacherId, List<String> audienceIds, Handler<Either<String, JsonArray>> handler);
 
+    /**
+     * Variante filtrée par lieu du travail : {@code location} vaut « HOME », « SCHOOL » ou null (tous).
+     * Ex. location = « SCHOOL » : seuls les devoirs à faire dans l'établissement.
+     */
+    default void getOwnHomeworks(String structureId, String startDate, String endDate, UserInfos user, String subjectId,
+                                 String teacherId, List<String> audienceIds, String location, Handler<Either<String, JsonArray>> handler) {
+        getOwnHomeworks(structureId, startDate, endDate, user, subjectId, teacherId, audienceIds, handler);
+    }
+
+    default void getExternalHomeworks(String startDate, String endDate, String teacherId, List<String> audienceIds,
+                                      String subjectId, String location, Handler<Either<String, JsonArray>> handler) {
+        getExternalHomeworks(startDate, endDate, teacherId, audienceIds, subjectId, handler);
+    }
+
+    default void getChildHomeworks(String structureId, String startDate, String endDate, String childId,
+                                   String subjectId, String location, Handler<Either<String, JsonArray>> handler) {
+        getChildHomeworks(structureId, startDate, endDate, childId, subjectId, handler);
+    }
+
     void getExternalHomeworks(String startDate, String endDate, String teacherId, List<String> audienceIds, String subjectId, Handler<Either<String, JsonArray>> handler);
 
     void getChildHomeworks(String structureId, String startDate, String endDate, String childId, String subjectId, Handler<Either<String, JsonArray>> handler);

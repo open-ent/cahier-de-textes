@@ -29,6 +29,10 @@
     },
     "estimatedTime": {
       "type": "number"
+    },
+    "location": {
+      "type": "string",
+      "enum": ["HOME", "SCHOOL"]
     }
   },
   "required": [

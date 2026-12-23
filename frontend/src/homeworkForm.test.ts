@@ -12,6 +12,7 @@ import {
   homeworkPagePayload,
   homeworkPayload,
   isPastDue,
+  normalizeLocation,
   progressState,
   validateHomework,
   validateHomeworkPage,
@@ -95,5 +96,26 @@ describe('page devoir', () => {
     expect(isPastDue(mine, '2026-11-12')).toBe(false);
     expect(isPastDue(page, '2027-01-01')).toBe(false);
     expect([true, false].map(progressState)).toEqual(['done', 'todo']);
+  });
+
+  describe('lieu du travail', () => {
+    it('valeur par défaut : à la maison ; inconnu ou absent = maison', () => {
+      expect(emptyHomework().location).toBe('HOME');
+      expect(emptyHomeworkPage().location).toBe('HOME');
+      expect(normalizeLocation(undefined)).toBe('HOME');
+      expect(normalizeLocation(null)).toBe('HOME');
+      expect(normalizeLocation('autre')).toBe('HOME');
+      expect(normalizeLocation('SCHOOL')).toBe('SCHOOL');
+    });
+    it('envoyé dans les corps de requête (séance et page) et relu', () => {
+      expect(homeworkPayload({ ...ok, location: 'SCHOOL' }, ctx).location).toBe('SCHOOL');
+      expect(homeworkPagePayload({ ...emptyHomeworkPage(), subjectKey: 's1', audienceId: 'a1', typeId: '2', dueDate: '2026-11-05', location: 'SCHOOL' }, { structureId: 'st', teacherId: 'me' }).location).toBe('SCHOOL');
+      expect(draftFromHomework({ id: 1, location: 'SCHOOL' }).location).toBe('SCHOOL');
+      expect(draftFromHomeworkPage({ id: 1, location: 'SCHOOL' }).location).toBe('SCHOOL');
+    });
+    it('devoir existant sans lieu : relu « à la maison »', () => {
+      expect(draftFromHomework({ id: 1 }).location).toBe('HOME');
+      expect(draftFromHomeworkPage({ id: 1, location: null }).location).toBe('HOME');
+    });
   });
 });

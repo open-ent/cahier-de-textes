@@ -86,6 +86,7 @@ export function SessionHomeworks({ drafts, onChange, types, structureId, audienc
               <th>{t('diary.homework.type', { defaultValue: 'Type' })}</th>
               <th>{t('diary.homework.due', { defaultValue: 'À rendre pour' })}</th>
               <th>{t('diary.homework.time', { defaultValue: 'Durée (min)' })}</th>
+              <th>{t('diary.homework.location', { defaultValue: 'Lieu du travail' })}</th>
               <th>{t('diary.description', { defaultValue: 'Contenu' })}</th>
               <th>{t('diary.status', { defaultValue: 'Statut' })}</th>
               {!readOnly && <th />}
@@ -97,6 +98,7 @@ export function SessionHomeworks({ drafts, onChange, types, structureId, audienc
                 <td>{typeLabel(d.typeId)}</td>
                 <td>{d.dueMode === 'session' ? sessionLabel(d.dueSessionId) || t('diary.homework.due.session', { defaultValue: 'Séance' }) : d.dueDate ? new Date(`${d.dueDate}T12:00:00`).toLocaleDateString() : ''}</td>
                 <td>{d.estimatedTime}</td>
+                <td data-location>{d.location === 'SCHOOL' ? t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' }) : t('diary.homework.location.home', { defaultValue: 'À la maison' })}</td>
                 <td>{stripHtml(d.description)}</td>
                 <td>{d.published ? t('diary.published', { defaultValue: 'Publiée' }) : t('diary.unpublished', { defaultValue: 'Non publiée' })}</td>
                 {!readOnly && (
@@ -154,6 +156,14 @@ export function SessionHomeworks({ drafts, onChange, types, structureId, audienc
                 <input id="hw-date" type="date" className="form-control" value={editing.dueDate} onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })} />
               </div>
             )}
+            <div style={{ minWidth: 200 }}>
+              <label htmlFor="hw-location" className="form-label">{t('diary.homework.location', { defaultValue: 'Lieu du travail' })}</label>
+              <select id="hw-location" className="form-select" value={editing.location} onChange={(e) => setEditing({ ...editing, location: e.target.value === 'SCHOOL' ? 'SCHOOL' : 'HOME' })}>
+                <option value="HOME">{t('diary.homework.location.home', { defaultValue: 'À la maison' })}</option>
+                <option value="SCHOOL">{t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' })}</option>
+              </select>
+              <p className="small text-gray-700 m-0">{t('diary.homework.location.hint', { defaultValue: 'Précisez où l’élève doit faire ce travail. Exemple : « Dans l’établissement » pour un exposé préparé en salle d’étude ; « À la maison » pour apprendre une leçon.' })}</p>
+            </div>
             <div style={{ maxWidth: 130 }}>
               <label htmlFor="hw-time" className="form-label">{t('diary.homework.time', { defaultValue: 'Durée (min)' })}</label>
               <input id="hw-time" type="number" min={0} className="form-control" value={editing.estimatedTime} onChange={(e) => setEditing({ ...editing, estimatedTime: Math.max(0, Number(e.target.value) || 0) })} />

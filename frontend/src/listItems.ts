@@ -8,7 +8,8 @@
  *  - un jour sans élément à afficher n'est pas listé ; période par défaut : aujourd'hui + 28 jours.
  * Ex. lundi 2 : deux devoirs à faire et une séance → pastille verte « 2 », trois lignes.
  */
-import { workloadColor } from './homeworkForm';
+import { normalizeLocation, workloadColor } from './homeworkForm';
+import type { HomeworkLocation } from './homeworkForm';
 
 export interface ListSession {
   id: number;
@@ -33,6 +34,8 @@ export interface ListHomework {
   type_id?: number | null;
   description?: string;
   is_published?: boolean;
+  /** « HOME » (maison) ou « SCHOOL » (établissement) ; absent = maison. */
+  location?: string | null;
   progress?: { state_label?: string } | null;
 }
 
@@ -41,6 +44,8 @@ export interface ListDisplay {
   homeworks: boolean;
   todo: boolean;
   done: boolean;
+  /** Filtre « lieu du travail » : '' = tous. */
+  location: '' | HomeworkLocation;
 }
 
 export type ListItem =
@@ -59,7 +64,7 @@ const dayOf = (s?: string | null): string => (s ?? '').slice(0, 10);
 
 /** Réglages par défaut selon le profil (manageList.ts init). */
 export function defaultDisplay(profile: 'student' | 'relative' | 'teacher' | 'personnel' | 'other'): ListDisplay {
-  return { sessions: true, homeworks: true, todo: true, done: profile !== 'student' };
+  return { sessions: true, homeworks: true, todo: true, done: profile !== 'student', location: '' };
 }
 
 /** Période par défaut : aujourd'hui et les 28 jours suivants. */
@@ -77,6 +82,8 @@ export const isDone = (h: ListHomework): boolean => h.progress?.state_label === 
 
 function homeworkShown(h: ListHomework, d: ListDisplay, pupilView: boolean): boolean {
   if (!d.homeworks) return false;
+  // Ex. filtre « Dans l'établissement » : un devoir sans lieu (ancien) est « à la maison », donc masqué.
+  if (d.location && normalizeLocation(h.location) !== d.location) return false;
   if (pupilView && !h.is_published) return false;
   // « à faire » / « fait » : ne concerne que les profils qui suivent l'avancement (élève, parent).
   if (pupilView) return (d.todo && !isDone(h)) || (d.done && isDone(h));

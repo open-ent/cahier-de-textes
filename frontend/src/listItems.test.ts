@@ -4,11 +4,11 @@ import { buildDays, dayLabel, defaultDisplay, defaultPeriod, isValidPeriod } fro
 
 const session = (id: number, date: string, start: string, published = true) => ({ id, date: `${date} 00:00:00.000000+0100`, start_time: `${start}:00`, end_time: '10:00:00', is_published: published });
 const hw = (id: number, due: string, published = true, done = false) => ({ id, due_date: `${due}T00:00:00`, is_published: published, progress: done ? { state_label: 'done' } : null });
-const all = { sessions: true, homeworks: true, todo: true, done: true };
+const all = { sessions: true, homeworks: true, todo: true, done: true, location: '' as const };
 
 describe('vue liste', () => {
   it('réglages par défaut : l\'élève ne voit que le « à faire », les autres tout', () => {
-    expect(defaultDisplay('student')).toEqual({ sessions: true, homeworks: true, todo: true, done: false });
+    expect(defaultDisplay('student')).toEqual({ sessions: true, homeworks: true, todo: true, done: false, location: '' });
     expect(defaultDisplay('teacher').done).toBe(true);
     expect(defaultDisplay('relative').done).toBe(true);
   });
@@ -47,5 +47,17 @@ describe('vue liste', () => {
   });
   it('libellé du jour avec majuscule', () => {
     expect(dayLabel('2026-11-02', 'fr-FR')).toBe('Lundi 2 novembre 2026');
+  });
+  it('filtre « lieu du travail » : ne garde que les devoirs du lieu choisi ; sans lieu = maison', () => {
+    const withLoc = (id: number, location?: string) => ({ ...hw(id, '2026-11-02'), location });
+    const hws = [withLoc(1, 'SCHOOL'), withLoc(2, 'HOME'), withLoc(3), withLoc(4, 'inconnu')];
+    const ids = (loc: '' | 'HOME' | 'SCHOOL') => buildDays([], hws, { ...all, location: loc }, false).flatMap((d) => d.items.map((i) => i.key));
+    expect(ids('')).toEqual(['h-1', 'h-2', 'h-3', 'h-4']);
+    expect(ids('SCHOOL')).toEqual(['h-1']);
+    expect(ids('HOME')).toEqual(['h-2', 'h-3', 'h-4']);
+  });
+  it('élève et parent : le lieu est conservé sur le devoir affiché', () => {
+    const days = buildDays([], [{ ...hw(1, '2026-11-02'), location: 'SCHOOL' }], { ...all, location: '' }, true);
+    expect(days[0].items[0]).toMatchObject({ kind: 'homework', homework: { location: 'SCHOOL' } });
   });
 });

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { api } from '../api';
+import { normalizeLocation } from '../homeworkForm';
 import { buildItems, CalendarHomework, CalendarItem, COLORS, dailyHomeworks, hourRange } from '../calendarItems';
 import { useCalendarOptions } from '../hooks/useCalendarOptions';
 import { LoadError } from '../components/LoadError';
@@ -284,6 +285,7 @@ export function Calendar() {
                     onClick={() => setSelectedHomework(h)}
                   >
                     {hwLabel(h)}{!h.is_published ? ' ⦸' : ''}
+                    {normalizeLocation(h.location) === 'SCHOOL' && <span data-location="SCHOOL"> · {t('diary.homework.location.school.short', { defaultValue: 'Établissement' })}</span>}
                   </button>
                 ))}
               </div>

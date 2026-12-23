@@ -252,6 +252,28 @@ export function HomeworkForm() {
                 <input id="hp-date" type="date" className="form-control" value={draft.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
               </div>
             )}
+            <fieldset data-location-field>
+              <legend className="form-label">{t('diary.homework.location', { defaultValue: 'Lieu du travail' })}</legend>
+              <div className="d-flex gap-16">
+                <Radio
+                  name="hp-location"
+                  model="HOME"
+                  label={t('diary.homework.location.home', { defaultValue: 'À la maison' })}
+                  checked={draft.location === 'HOME'}
+                  onChange={() => set('location', 'HOME')}
+                />
+                <Radio
+                  name="hp-location"
+                  model="SCHOOL"
+                  label={t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' })}
+                  checked={draft.location === 'SCHOOL'}
+                  onChange={() => set('location', 'SCHOOL')}
+                />
+              </div>
+              <p className="small text-gray-700 m-0" data-location-hint>
+                {t('diary.homework.location.hint', { defaultValue: 'Précisez où l’élève doit faire ce travail. Exemple : « Dans l’établissement » pour un exposé préparé en salle d’étude ; « À la maison » pour apprendre une leçon.' })}
+              </p>
+            </fieldset>
             <div style={{ maxWidth: 130 }}>
               <label htmlFor="hp-time" className="form-label">{t('diary.homework.time', { defaultValue: 'Durée (min)' })}</label>
               <input id="hp-time" type="number" min={0} className="form-control" value={draft.estimatedTime} onChange={(e) => set('estimatedTime', Math.max(0, Number(e.target.value) || 0))} />

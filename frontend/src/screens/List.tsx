@@ -9,6 +9,7 @@ import { Empty } from '../components/Empty';
 import { SearchBar } from '../components/SearchBar';
 import { useDiaryContext } from '../hooks/useDiaryContext';
 import { useReadScope } from '../hooks/useReadScope';
+import { normalizeLocation } from '../homeworkForm';
 import { buildDays, dayLabel, defaultDisplay, defaultPeriod, isDone, isValidPeriod, ListDisplay, ListHomework, ListSession } from '../listItems';
 import { dateLocale } from '../locale';
 import { scopeKey } from '../searchScope';
@@ -129,6 +130,16 @@ export function List() {
             {(subjectsQuery.data ?? []).filter((s) => !s.exceptional).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
+        {display.homeworks && (
+          <div style={{ minWidth: '16rem' }}>
+            <label htmlFor="ls-location" className="form-label">{t('diary.homework.location', { defaultValue: 'Lieu du travail' })}</label>
+            <select id="ls-location" className="form-select" value={display.location} onChange={(e) => setDisplay({ ...display, location: e.target.value === 'HOME' || e.target.value === 'SCHOOL' ? e.target.value : '' })}>
+              <option value="">{t('diary.homework.location.all', { defaultValue: 'Tous les lieux' })}</option>
+              <option value="HOME">{t('diary.homework.location.home', { defaultValue: 'À la maison' })}</option>
+              <option value="SCHOOL">{t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' })}</option>
+            </select>
+          </div>
+        )}
         <div className="d-flex gap-16 flex-wrap align-items-center pb-8">
           <Checkbox
             label={t('diary.list.sessions', { defaultValue: 'Séances' })}
@@ -237,6 +248,9 @@ export function List() {
                         <strong>{subjectOf(it.homework.subject_id, it.homework.exceptional_label)}</strong>
                         <strong>{className.get(it.homework.audience_id ?? '') ?? ''}</strong>
                         <span className="small text-gray-700">{typeLabel.get(it.homework.type_id ?? -1) ?? ''}</span>
+                        <span className="small text-gray-700" data-location={normalizeLocation(it.homework.location)}>
+                          {normalizeLocation(it.homework.location) === 'SCHOOL' ? t('diary.homework.location.school', { defaultValue: 'Dans l’établissement' }) : t('diary.homework.location.home', { defaultValue: 'À la maison' })}
+                        </span>
                         {student && ctx.has('setProgressHomework') ? (
                           <span data-state>
                             <Checkbox
