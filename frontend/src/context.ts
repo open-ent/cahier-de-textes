@@ -50,6 +50,15 @@ export function profileOf(type: string | undefined): Profile {
   }
 }
 
+/**
+ * Administrateur local de cet établissement, d'après `user.functions` de la session. Ex. directrice qui enseigne,
+ * `{ ADMIN_LOCAL: { scope: ['école A'] } }` → vrai pour l'école A, faux pour l'école B.
+ */
+export function isLocalAdmin(functions: unknown, structureId: string): boolean {
+  const scope = (functions as { ADMIN_LOCAL?: { scope?: string[] | null } } | null | undefined)?.ADMIN_LOCAL?.scope;
+  return !!structureId && Array.isArray(scope) && scope.includes(structureId);
+}
+
 /** Élève ou parent : liste seulement, éléments non publiés masqués (main.ts:249-250). */
 export const isStudentOrRelative = (p: Profile): boolean => p === 'student' || p === 'relative';
 

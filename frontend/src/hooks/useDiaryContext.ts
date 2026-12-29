@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { api } from '../api';
-import { initialStructureId, Profile, profileOf, StructureRef, userStructures, WORKFLOW, withInspected, WorkflowKey } from '../context';
+import { initialStructureId, isLocalAdmin, Profile, profileOf, StructureRef, userStructures, WORKFLOW, withInspected, WorkflowKey } from '../context';
 
 /** Hors du préfixe `diary`, que les écrans invalident après chaque écriture : la relecture pourrait précéder l'enregistrement. */
 const PREFERENCE_KEY = ['diary-context', 'structure-preference'];
@@ -17,6 +17,8 @@ export interface DiaryContext {
   firstName: string;
   lastName: string;
   profile: Profile;
+  /** Administrateur local de l'établissement courant. */
+  localAdmin: boolean;
   /** A le droit de workflow (ex. `has('manageSession')`). */
   has: (k: WorkflowKey) => boolean;
   structures: StructureRef[];
@@ -81,6 +83,7 @@ export function useDiaryContext(): DiaryContext {
     firstName: user?.firstName ?? '',
     lastName: user?.lastName ?? '',
     profile,
+    localAdmin: isLocalAdmin(user?.functions, structureId),
     has: (k) => rights[k] === true,
     structures,
     structure: structures.find((s) => s.id === structureId),

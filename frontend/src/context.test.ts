@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canWrite, initialStructureId, isStudentOrRelative, navTabs, profileOf, userStructures, withInspected, WorkflowKey } from './context';
+import { canWrite, initialStructureId, isLocalAdmin, isStudentOrRelative, navTabs, profileOf, userStructures, withInspected, WorkflowKey } from './context';
 
 describe('contexte du cahier de textes', () => {
   it('profils d\'après le type de session', () => {
@@ -8,6 +8,13 @@ describe('contexte du cahier de textes', () => {
     expect(profileOf('PERSRELELEVE')).toBe('relative');
     expect(isStudentOrRelative(profileOf('ELEVE'))).toBe(true);
     expect(isStudentOrRelative(profileOf('PERSEDUCNAT'))).toBe(false);
+  });
+  it('administrateur local : seulement dans les établissements de sa fonction', () => {
+    const functions = { ADMIN_LOCAL: { code: 'ADMIN_LOCAL', scope: ['a'] } };
+    expect(isLocalAdmin(functions, 'a')).toBe(true);
+    expect(isLocalAdmin(functions, 'b')).toBe(false);
+    expect(isLocalAdmin({}, 'a')).toBe(false);
+    expect(isLocalAdmin(undefined, '')).toBe(false);
   });
   it('établissement initial : préférence encore valide, sinon le premier', () => {
     const s = userStructures(['a', 'b'], ['Collège A', 'Lycée B']);

@@ -97,14 +97,14 @@ public class SessionControlController extends ControllerHelper {
     /**
      * Enseignants contrôlables ; null = tous, vide = accès refusé.
      * Ex. chef d'établissement → null ; inspecteur habilité pour T1 → [T1] ; enseignant, même avec le droit de visa →
-     * lui seul ; personnel d'un autre établissement, sans habilitation → vide.
+     * lui seul, sauf s'il est administrateur local de l'établissement (directeur d'école qui enseigne) → null ; personnel d'un autre établissement, sans habilitation → vide.
      *
      * @param allowed résultat de {@link NotebookAccess#resolve}
      */
     static Set<String> controllableTeachers(UserInfos user, String structureId, Set<String> allowed) {
         if (user == null || WorkflowUtils.isStudentOrRelative(user)) return Collections.emptySet();
         boolean member = NotebookAccess.belongsToStructure(user, structureId);
-        if (WorkflowUtils.PROFILE_TEACHER.equals(user.getType()) && !user.isADMC()) {
+        if (WorkflowUtils.PROFILE_TEACHER.equals(user.getType()) && !user.isADMC() && !NotebookAccess.isLocalAdmin(user, structureId)) {
             return member ? Collections.singleton(user.getUserId()) : Collections.emptySet();
         }
         // Hors de l'établissement, NotebookAccess laisse à chacun ses propres cahiers : sans habilitation, rien à contrôler.

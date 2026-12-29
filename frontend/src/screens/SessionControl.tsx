@@ -22,13 +22,13 @@ const PAGE_SIZE = 50;
 /**
  * Contrôle de la saisie : pour chaque cours passé de l'emploi du temps, une séance a-t-elle été remplie ? Taux par
  * enseignant ou par classe, cours concernés en dépliant une ligne, export pour tableur. Un enseignant n'y voit que
- * ses propres cours (règle du serveur).
+ * ses propres cours, sauf s'il est administrateur local de l'établissement (règle du serveur).
  */
 export function SessionControl() {
   const { t } = useTranslation(['diary', 'common']);
   const ctx = useDiaryContext();
   const structureId = ctx.structure?.id ?? '';
-  const ownOnly = ctx.profile === 'teacher';
+  const ownOnly = ctx.profile === 'teacher' && !ctx.localAdmin;
 
   const [period, setPeriod] = useState(() => defaultPeriod(new Date()));
   const [teacher, setTeacher] = useState<SearchTeacher | null>(null);

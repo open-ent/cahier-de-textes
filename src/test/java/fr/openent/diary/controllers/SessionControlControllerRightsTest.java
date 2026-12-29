@@ -54,6 +54,19 @@ public class SessionControlControllerRightsTest {
         Assert.assertTrue(teachers(user("Teacher", "AUTRE")).isEmpty());
     }
 
+    /** Directrice d'école qui enseigne : toute l'école dont elle est administratrice locale, pas une autre. */
+    @Test
+    public void enseignantAdministrateurLocalTouteSonEcole() {
+        UserInfos.Function adml = new UserInfos.Function();
+        adml.setScope(Collections.singletonList("S"));
+        UserInfos director = user("Teacher", "S");
+        director.getFunctions().put(DefaultFunctions.ADMIN_LOCAL, adml);
+        Assert.assertNull(teachers(director));
+
+        adml.setScope(Collections.singletonList("AUTRE"));
+        Assert.assertEquals(Collections.singleton("U"), teachers(director));
+    }
+
     @Test
     public void inspecteurSesHabilitations() {
         Assert.assertEquals(new HashSet<>(Arrays.asList("U", "T1")), teachers(user("Personnel", "RECTORAT"), "T1"));
