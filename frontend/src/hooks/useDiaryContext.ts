@@ -61,7 +61,7 @@ export function useDiaryContext(): DiaryContext {
   const inspectedQuery = useQuery({ queryKey: ['diary-context', 'inspector-structures'], queryFn: api.getInspectorStructures, staleTime: Infinity, enabled: init && profile === 'personnel' });
   const savePreference = useMutation({ mutationFn: api.saveStructurePreference });
 
-  const structures = useMemo(() => withInspected(userStructures(user?.structures, user?.structureNames), inspectedQuery.data), [user, inspectedQuery.data]);
+  const structures = useMemo(() => withInspected(userStructures(user?.structures, user?.structureNames, user?.uai), inspectedQuery.data), [user, inspectedQuery.data]);
   const loading = preferenceQuery.isLoading || inspectedQuery.isLoading;
   // L'établissement courant se déduit de la préférence en cache, commune à tous les écrans : un état propre à
   // chaque composant laissait l'écran affiché sur l'ancien établissement après un changement.

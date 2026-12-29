@@ -4,6 +4,7 @@ import type { CalendarOptions } from './period';
 import type { ArchivePage } from './archives';
 import type { Notebook, NotebookContent, NotebookPage } from './notebooks';
 import type { RawFolder } from './progressions';
+import type { SessionControl } from './sessionControl';
 import { externalQuery, ownQuery, type Scope, type SearchClass, type SearchTeacher } from './searchScope';
 
 /** Matière ; `exceptional` : intitulé libre de l'établissement (id « exceptional »). */
@@ -699,7 +700,18 @@ export const searchArchiveTeachers = async (structureId: string, q: string): Pro
 export const searchArchiveAudiences = async (structureId: string, q: string): Promise<string[]> =>
   json<{ audienceNames?: string[] }>(await fetch(`/diary/structures/${structureId}/notebooks/archives/audiences/${encodeURIComponent(q)}`, base)).then((r) => r?.audienceNames ?? []).catch(() => []);
 
+/** Contrôle de la saisie (adresse : controlUrl). Une demande refusée porte la clé du message, ex. « diary.control.error.dates ». */
+export const getSessionControl = async (url: string): Promise<SessionControl> => {
+  const res = await fetch(url, base);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(res.status === 400 && body?.error ? body.error : 'diary.control.error.load');
+  }
+  return (await res.json()) as SessionControl;
+};
+
 export const api = {
+  getSessionControl,
   getChildren,
   searchTeachers,
   searchClasses,

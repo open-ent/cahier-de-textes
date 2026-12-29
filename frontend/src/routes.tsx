@@ -12,6 +12,7 @@ import { ProgressionForm } from './screens/ProgressionForm';
 import { Progressions } from './screens/Progressions';
 import { ProgressionsConsult } from './screens/ProgressionsConsult';
 import { Root } from './screens/Root';
+import { SessionControl } from './screens/SessionControl';
 import { SessionForm } from './screens/SessionForm';
 import { Sessions } from './screens/Sessions';
 
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
       { path: 'seances', element: <Sessions /> },
       { path: 'seance/:id', element: <Keyed>{(k) => <SessionForm key={k} />}</Keyed> },
       { path: 'cahiers', element: <Staff><Notebooks /></Staff> },
+      { path: 'controle', element: <Staff><SessionControl /></Staff> },
       { path: 'archives', element: <Staff><Archives /></Staff> },
       { path: 'progressions', element: <Staff><Progressions /></Staff> },
       { path: 'progressions/consultation', element: <Staff><ProgressionsConsult /></Staff> },

@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { RouteTabs } from '../components/NavTabs';
+import { StructurePicker } from '../components/StructurePicker';
 import type { SetScreenTitle } from '../components/ScreenTitle';
 import { navTabs } from '../context';
 import { screenTitleKey, TitleKey } from '../screenTitle';
 import { setLanguage } from '../locale';
 import { useDiaryContext } from '../hooks/useDiaryContext';
 
-const TAB_ROUTE = { calendar: '/', list: '/liste', homeworks: '/devoirs', sessions: '/seances', progressions: '/progressions', consult: '/progressions/consultation', notebooks: '/cahiers', archives: '/archives' } as const;
+const TAB_ROUTE = { calendar: '/', list: '/liste', homeworks: '/devoirs', sessions: '/seances', progressions: '/progressions', consult: '/progressions/consultation', notebooks: '/cahiers', control: '/controle', archives: '/archives' } as const;
 
 /**
  * Gabarit commun : bandeau ENT, choix de l'établissement (si plusieurs, mémorisé comme
@@ -40,6 +41,7 @@ export function Root() {
     progressions: t('diary.tab.progressions', { defaultValue: 'Progressions' }),
     consult: t('diary.tab.progressions', { defaultValue: 'Progressions' }),
     notebooks: t('sessions.admin.main.title', { defaultValue: 'Cahiers de textes' }),
+    control: t('diary.tab.control', { defaultValue: 'Contrôle de la saisie' }),
     archives: t('archives', { defaultValue: 'Archives' }),
   };
 
@@ -55,6 +57,7 @@ export function Root() {
     sessionNew: t('diary.session.new', { defaultValue: 'Nouvelle séance' }),
     session: t('diary.session', { defaultValue: 'Séance' }),
     notebooks: label.notebooks,
+    control: label.control,
     archives: label.archives,
     progressions: label.progressions,
     progressionNew: t('diary.progression.new', { defaultValue: 'Nouvelle progression' }),
@@ -79,7 +82,10 @@ export function Root() {
                 label={t('diary.nav', { defaultValue: 'Navigation cahier de textes' })}
                 tabs={tabs.map((tab) => ({ to: TAB_ROUTE[tab], label: label[tab], end: tab === 'calendar' }))}
               />
-              {ctx.structures.length > 1 && (
+              {ctx.structures.length > 1 && pathname === TAB_ROUTE.control && (
+                <StructurePicker structures={ctx.structures} current={ctx.structure} onPick={ctx.selectStructure} />
+              )}
+              {ctx.structures.length > 1 && pathname !== TAB_ROUTE.control && (
                 <div className="d-flex align-items-center gap-8 pb-8">
                   <label htmlFor="diary-structure" className="form-label m-0 text-nowrap">
                     {t('diary.structure', { defaultValue: 'Établissement' })}

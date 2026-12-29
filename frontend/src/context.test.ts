@@ -35,6 +35,11 @@ describe('contexte du cahier de textes', () => {
     expect(navTabs(has(['listView', 'readHomework']), 'student')).toEqual(['list', 'homeworks']);
     // Direction : consultation des progressions d'un enseignant (lecture seule).
     expect(navTabs(has(['calendarView', 'readSession']), 'personnel')).toEqual(['calendar', 'sessions', 'consult']);
+    // Contrôle de la saisie : droit de lecture des visas, jamais pour un élève ou un parent.
+    expect(navTabs(has(['readVisa']), 'personnel')).toEqual(['control', 'consult']);
+    expect(navTabs(has(['readVisa']), 'teacher')).toEqual(['control']);
+    expect(navTabs(has(['readVisa']), 'student')).toEqual([]);
+    expect(navTabs(has(['readVisa']), 'relative')).toEqual([]);
     // Archives : droit dédié, enseignant ou direction.
     expect(navTabs(has(['readNotebookArchives']), 'teacher')).toEqual(['archives']);
     expect(navTabs(has(['readNotebookArchives']), 'student')).toEqual([]);

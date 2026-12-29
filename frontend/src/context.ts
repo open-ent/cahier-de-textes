@@ -71,11 +71,13 @@ export function canWrite(has: (k: WorkflowKey) => boolean, profile: Profile, key
 export interface StructureRef {
   id: string;
   name: string;
+  /** Code officiel de l'établissement, si la session le donne. */
+  uai?: string;
 }
 
 /** Établissements de l'usager, dans l'ordre de la session (`structures` / `structureNames`). */
-export function userStructures(ids: string[] | undefined, names: string[] | undefined): StructureRef[] {
-  return (ids ?? []).map((id, i) => ({ id, name: names?.[i] ?? id }));
+export function userStructures(ids: string[] | undefined, names: string[] | undefined, uais?: string[]): StructureRef[] {
+  return (ids ?? []).map((id, i) => ({ id, name: names?.[i] ?? id, ...(uais?.[i] ? { uai: uais[i] } : {}) }));
 }
 
 /**
@@ -99,7 +101,7 @@ export function initialStructureId(structures: StructureRef[], preferredId: stri
 }
 
 /** Onglets de navigation selon les droits, comme le menu latéral de l'AngularJS (side-navbar). */
-export type Tab = 'calendar' | 'list' | 'homeworks' | 'sessions' | 'progressions' | 'consult' | 'notebooks' | 'archives';
+export type Tab = 'calendar' | 'list' | 'homeworks' | 'sessions' | 'progressions' | 'consult' | 'notebooks' | 'control' | 'archives';
 
 export function navTabs(has: (k: WorkflowKey) => boolean, profile: Profile): Tab[] {
   const tabs: Tab[] = [];
@@ -115,6 +117,8 @@ export function navTabs(has: (k: WorkflowKey) => boolean, profile: Profile): Tab
   if (profile === 'teacher' && has('manageSession')) tabs.push('progressions');
   // Cahiers de textes (visas, PDF) : enseignant, direction et inspection avec le droit d'accès.
   if ((profile === 'teacher' || profile === 'personnel') && has('adminAccess')) tabs.push('notebooks');
+  // Contrôle de la saisie : droit de lecture des visas, comme la route (filtre AdminVisaRead).
+  if ((profile === 'teacher' || profile === 'personnel') && has('readVisa')) tabs.push('control');
   // Archives des années passées : droit dédié.
   if ((profile === 'teacher' || profile === 'personnel') && has('readNotebookArchives')) tabs.push('archives');
   // Direction : consultation des progressions d'un enseignant, en lecture seule (side-navbar).
