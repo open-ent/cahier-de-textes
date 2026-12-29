@@ -11,6 +11,8 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 
+import java.util.List;
+
 public class Viescolaire {
 
     private String address = "viescolaire";
@@ -61,6 +63,25 @@ public class Viescolaire {
         JsonObject action = new JsonObject()
                 .put("idStructure", structureId)
                 .put("action", "service.getAllServices");
+
+        eb.request(address, action, (AsyncResult<io.vertx.core.eventbus.Message<JsonObject>> event) -> handleArrayReply(event, handler));
+    }
+
+    /**
+     * Cours de l'emploi du temps, jours fériés et vacances exclus (même source que le calendrier du cahier de textes).
+     * Ex. teacherIds [T1], groupNames ["401"] → cours de T1 avec la 401 ; listes vides → tout l'établissement.
+     *
+     * @param begin premier jour « AAAA-MM-JJ » ; {@code end} dernier jour, inclus
+     */
+    public void getCourses(String structureId, List<String> teacherIds, List<String> groupNames, String begin, String end,
+                           Handler<AsyncResult<JsonArray>> handler) {
+        JsonObject action = new JsonObject()
+                .put("action", "course.getCoursesOccurences")
+                .put("structureId", structureId)
+                .put("teacherId", new JsonArray(teacherIds))
+                .put("group", new JsonArray(groupNames))
+                .put("begin", begin)
+                .put("end", end);
 
         eb.request(address, action, (AsyncResult<io.vertx.core.eventbus.Message<JsonObject>> event) -> handleArrayReply(event, handler));
     }
