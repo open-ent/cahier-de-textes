@@ -586,7 +586,7 @@
   "diary.control.period.hint": "Three months at most (93 days). With no teacher or class selected, all are shown.",
   "diary.control.help": "Each finished timetable lesson is compared with the diary sessions. A session is “filled in” if it holds text, a picture or a document; “empty” if it was created without content, even with homework. A lesson shared by two classes counts once for each.",
   "diary.control.help.example": "Example: out of 20 finished lessons, 15 sessions filled in, 2 empty and 3 lessons without a session give an entry rate of 15 out of 20, i.e. 75%.",
-  "diary.control.total": "Entry rate: [[rate]] — [[filled]] lessons filled in out of [[expected]], [[empty]] empty sessions, [[missing]] lessons without a session.",
+  "diary.control.total": "Entry rate: [[rate]] ([[filled]] of [[expected]] lessons). Empty sessions: [[empty]]. Lessons without a session: [[missing]].",
   "diary.control.skipped": "Lessons not checked because the timetable gives them no teacher or no class: [[n]].",
   "diary.control.view": "Entry rate layout",
   "diary.control.by.teacher": "By teacher",

@@ -95,7 +95,7 @@ export function SessionControl() {
         <>
           <p className="fw-bold" role="status" data-control-total>
             {t('diary.control.total', {
-              defaultValue: 'Taux de saisie : [[rate]] — [[filled]] cours saisis sur [[expected]], [[empty]] séances vides, [[missing]] cours sans séance.',
+              defaultValue: 'Taux de saisie : [[rate]] ([[filled]] cours sur [[expected]]). Séances vides : [[empty]]. Cours sans séance : [[missing]].',
               ...data.total,
               rate: rateLabel(data.total.rate, dateLocale()),
             })}

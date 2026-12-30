@@ -601,7 +601,7 @@
   "diary.control.period.hint": "Trois mois au plus (93 jours). Sans enseignant ni classe choisis, tous sont affichés.",
   "diary.control.help": "Chaque cours terminé de l’emploi du temps est comparé aux séances du cahier de textes. Une séance est « saisie » si elle contient un texte, une image ou un document ; « vide » si elle a été créée sans contenu, même avec un travail à faire. Un cours commun à deux classes compte une fois pour chacune.",
   "diary.control.help.example": "Exemple : sur 20 cours terminés, 15 séances saisies, 2 vides et 3 cours sans séance donnent un taux de saisie de 15 sur 20, soit 75 %.",
-  "diary.control.total": "Taux de saisie : [[rate]] — [[filled]] cours saisis sur [[expected]], [[empty]] séances vides, [[missing]] cours sans séance.",
+  "diary.control.total": "Taux de saisie : [[rate]] ([[filled]] cours sur [[expected]]). Séances vides : [[empty]]. Cours sans séance : [[missing]].",
   "diary.control.skipped": "Cours non contrôlés, car sans enseignant ou sans classe dans l’emploi du temps : [[n]].",
   "diary.control.view": "Présentation du taux de saisie",
   "diary.control.by.teacher": "Par enseignant",
