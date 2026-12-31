@@ -146,10 +146,12 @@ export function SessionForm() {
   // remplacent ceux du formulaire, ses devoirs s'ajoutent aux devoirs de la séance. Rien n'est
   // enregistré avant « Enregistrer », comme l'AngularJS. Appliquée une seule fois.
   const progressionApplied = useRef(false);
+  const [progressionDone, setProgressionDone] = useState(false);
   const progressionFolders = useQuery({ queryKey: ['diary', 'progression-folders', ctx.userId], queryFn: () => api.getProgressionFolders(ctx.userId), enabled: !!progressionParam && !!ctx.userId });
   useEffect(() => {
     if (!progressionParam || progressionApplied.current || !loaded || !progressionFolders.data || !homeworkTypesQuery.data) return;
     progressionApplied.current = true;
+    setProgressionDone(true);
     const p = flatten(buildTree(progressionFolders.data, '')).flatMap((f) => f.sessions).find((x) => x.id === Number(progressionParam));
     if (!p) {
       setNotice({ ok: false, text: t('diary.progression.apply.missing', { defaultValue: "Cette progression n'existe plus." }) });
@@ -161,6 +163,12 @@ export function SessionForm() {
     setHomeworks((h) => [...h, ...homeworksFrom(p, { typeId: String(homeworkTypesQuery.data?.[0]?.id ?? ''), sessionDate: draft.date, existing: h })]);
     setNotice({ ok: true, text: t('diary.progression.applied', { defaultValue: 'Progression « [[title]] » appliquée : vérifiez le contenu puis enregistrez.', title: p.title }) });
   }, [progressionParam, loaded, progressionFolders.data, homeworkTypesQuery.data, draft.date, t]);
+
+  // L'éditeur n'est monté qu'avec son contenu définitif : le recréer pendant qu'il est affiché fait
+  // planter la page (« Failed to execute 'removeChild' »), par exemple en glissant une progression sur une
+  // séance, où la progression remplaçait le contenu juste après le chargement de la séance.
+  const progressionPending = !!progressionParam && !progressionDone && !progressionFolders.isError && !homeworkTypesQuery.isError;
+  const editorReady = loaded && !progressionPending;
 
   // Type par défaut : le premier de rang > 0.
   useEffect(() => {
@@ -402,15 +410,17 @@ export function SessionForm() {
 
           <div className="mb-12">
             <div className="form-label">{t('diary.description', { defaultValue: 'Contenu' })}</div>
-            <Editor
-              key={`${sessionId ?? 'new'}-${editorSeed.v}`}
-              content={editorContent(editorSeed.html)}
-              mode={editable ? 'edit' : 'read'}
-              focus={false}
-              variant={editable ? 'outline' : 'ghost'}
-              visibility="protected"
-              onContentChange={({ editor }: { editor: EditorInstance }) => set('description', editor.isEmpty ? '' : editor.getHTML())}
-            />
+            {editorReady && (
+              <Editor
+                key={`${sessionId ?? 'new'}-${editorSeed.v}`}
+                content={editorContent(editorSeed.html)}
+                mode={editable ? 'edit' : 'read'}
+                focus={false}
+                variant={editable ? 'outline' : 'ghost'}
+                visibility="protected"
+                onContentChange={({ editor }: { editor: EditorInstance }) => set('description', editor.isEmpty ? '' : editor.getHTML())}
+              />
+            )}
           </div>
 
           <section className="mb-12" aria-labelledby="ss-resources">
