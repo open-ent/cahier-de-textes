@@ -12,6 +12,8 @@ interface Props {
   onTeacher: (t: SearchTeacher | null) => void;
   classes: SearchClass[];
   onClasses: (c: SearchClass[]) => void;
+  /** Faux : recherche de classes seulement. */
+  withTeacher?: boolean;
 }
 
 /** Recherche à la volée : au moins 2 caractères, liste de propositions sous le champ. */
@@ -24,7 +26,7 @@ function useSuggestions<T>(key: string, q: string, structureId: string, fetcher:
  * l'enseignant choisi (un seul) et les classes ou groupes choisis (plusieurs) restreignent ce que
  * l'on consulte. Ex. « bat » → BATTISTI001 Anic ; « 40 » → 401, 402.
  */
-export function SearchBar({ structureId, teacher, onTeacher, classes, onClasses }: Props) {
+export function SearchBar({ structureId, teacher, onTeacher, classes, onClasses, withTeacher = true }: Props) {
   const { t } = useTranslation(['diary', 'common']);
   const [teacherQ, setTeacherQ] = useState('');
   const [classQ, setClassQ] = useState('');
@@ -35,7 +37,7 @@ export function SearchBar({ structureId, teacher, onTeacher, classes, onClasses 
 
   return (
     <div className="d-flex gap-16 flex-wrap mb-16" role="search" aria-label={t('diary.search.label', { defaultValue: 'Recherche' })} data-search>
-      <div className="diary-search-field">
+      {withTeacher && <div className="diary-search-field">
         <label htmlFor="sb-teacher" className="form-label">{t('diary.search.teacher', { defaultValue: 'Enseignant' })}</label>
         {teacher ? (
           <div data-chosen-teacher>
@@ -57,7 +59,7 @@ export function SearchBar({ structureId, teacher, onTeacher, classes, onClasses 
             )}
           </>
         )}
-      </div>
+      </div>}
       <div className="diary-search-field">
         <label htmlFor="sb-class" className="form-label">{t('diary.search.class', { defaultValue: 'Classe ou groupe' })}</label>
         <input id="sb-class" className="form-control" placeholder={t('diary.search.class.placeholder', { defaultValue: 'Rechercher une classe…' })} value={classQ} onChange={(e) => setClassQ(e.target.value)} autoComplete="off" />

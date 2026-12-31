@@ -432,7 +432,7 @@ public class HomeworkServiceImplTest {
     public void testCreateHomeworkType(TestContext ctx) {
         Async async = ctx.async();
 
-        String expectedQuery = "Select MAX(rank) as max, nextval('diary.homework_type_id_seq') as id from diary.homework_type where structure_id = ?";
+        String expectedQuery = "Select COALESCE(MAX(rank), 0) as max, nextval('diary.homework_type_id_seq') as id from diary.homework_type where structure_id = ?";
         JsonArray expectedParams = new JsonArray(Arrays.asList("structure_id"));
 
         vertx.eventBus().consumer("fr.openent.diary", message -> {

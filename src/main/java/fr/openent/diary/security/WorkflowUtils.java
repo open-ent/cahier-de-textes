@@ -49,6 +49,7 @@ public final class WorkflowUtils {
     /** Profils tels que la session serveur les porte (l'API userinfo, elle, les traduit : ELEVE, PERSRELELEVE…). */
     public static final String PROFILE_STUDENT = "Student";
     public static final String PROFILE_RELATIVE = "Relative";
+    public static final String PROFILE_TEACHER = "Teacher";
     public static final String PROFILE_PERSONNEL = "Personnel";
 
     /**

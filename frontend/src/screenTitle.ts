@@ -12,6 +12,7 @@ export type TitleKey =
   | 'sessionNew'
   | 'session'
   | 'notebooks'
+  | 'control'
   | 'archives'
   | 'progressions'
   | 'progressionNew'
@@ -33,6 +34,7 @@ export function screenTitleKey(pathname: string, home: TitleKey): TitleKey {
   if (path === '/seance/nouvelle') return 'sessionNew';
   if (path.startsWith('/seance/')) return 'session';
   if (path === '/cahiers') return 'notebooks';
+  if (path === '/controle') return 'control';
   if (path === '/archives') return 'archives';
   if (path === '/progression/nouvelle') return 'progressionNew';
   if (path.startsWith('/progression/')) return 'progression';

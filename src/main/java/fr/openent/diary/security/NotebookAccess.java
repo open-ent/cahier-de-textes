@@ -39,7 +39,12 @@ public final class NotebookAccess {
     static boolean belongsTo(UserInfos user, String structureId) {
         if (user.isADMC()) return true;
         if (structureId == null) return false;
-        if (user.getStructures() != null && user.getStructures().contains(structureId)) return true;
+        return (user.getStructures() != null && user.getStructures().contains(structureId)) || isLocalAdmin(user, structureId);
+    }
+
+    /** Administrateur local de cet établissement ? Ex. directrice qui enseigne, administratrice de l'école S → vrai en S seulement. */
+    public static boolean isLocalAdmin(UserInfos user, String structureId) {
+        if (structureId == null) return false;
         UserInfos.Function adml = user.getFunctions() == null ? null : user.getFunctions().get(DefaultFunctions.ADMIN_LOCAL);
         return adml != null && adml.getScope() != null && adml.getScope().contains(structureId);
     }

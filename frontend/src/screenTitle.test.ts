@@ -22,6 +22,7 @@ describe('screenTitleKey', () => {
     expect(screenTitleKey('/devoirs', 'calendar')).toBe('homeworks');
     expect(screenTitleKey('/seances', 'calendar')).toBe('sessions');
     expect(screenTitleKey('/cahiers', 'calendar')).toBe('notebooks');
+    expect(screenTitleKey('/controle', 'calendar')).toBe('control');
     expect(screenTitleKey('/archives', 'calendar')).toBe('archives');
     expect(screenTitleKey('/progressions', 'calendar')).toBe('progressions');
     expect(screenTitleKey('/progressions/consultation', 'calendar')).toBe('progressions');
