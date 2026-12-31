@@ -119,3 +119,9 @@ describe('page devoir', () => {
     });
   });
 });
+
+describe('durée d’un devoir relu avec sa séance', () => {
+  it('lit la colonne en minuscules, sinon l’enregistrement de la séance la remettrait à 0', () => {
+    expect(draftFromHomework({ id: 1, estimatedtime: 20 }).estimatedTime).toBe(20);
+  });
+});

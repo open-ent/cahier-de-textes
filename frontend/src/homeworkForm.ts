@@ -98,6 +98,7 @@ export function draftFromHomework(h: {
   session_id?: number | null;
   due_date?: string;
   estimatedTime?: number;
+  estimatedtime?: number;
   location?: string | null;
   description?: string;
   is_published?: boolean;
@@ -109,7 +110,7 @@ export function draftFromHomework(h: {
     dueMode: h.session_id != null ? 'session' : 'date',
     dueSessionId: h.session_id != null ? String(h.session_id) : '',
     dueDate: (h.due_date ?? '').slice(0, 10),
-    estimatedTime: Number(h.estimatedTime ?? 0),
+    estimatedTime: Number(h.estimatedTime ?? h.estimatedtime ?? 0),
     location: normalizeLocation(h.location),
     description: h.description ?? '',
     published: !!h.is_published,
